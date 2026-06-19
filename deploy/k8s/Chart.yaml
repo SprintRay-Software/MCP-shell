@@ -1,0 +1,6 @@
+apiVersion: v2
+name: mcp-shell
+description: BYO-cluster Helm chart for the mcp-shell governed MCP wrapper.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

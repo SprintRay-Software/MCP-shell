@@ -1,0 +1,33 @@
+aws_region = "us-west-2"
+
+image_ref       = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
+service_name    = "mcp-shell"
+hostname        = "mcp.example.com"
+tls_cert        = "arn:aws:acm:us-west-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+auth0_issuer    = "https://example.auth0.com/"
+auth0_audience  = "https://mcp-shell.example.com"
+auth0_jwks_url  = "https://example.auth0.com/.well-known/jwks.json"
+public_base_url = "https://mcp.example.com"
+require_auth    = true
+
+# BYO VPC is the default path.
+create_vpc         = false
+vpc_id             = "vpc-0123456789abcdef0"
+public_subnet_ids  = ["subnet-0123456789abcdef0", "subnet-11111111111111111"]
+private_subnet_ids = ["subnet-22222222222222222", "subnet-33333333333333333"]
+
+# Starter VPC path. This creates one NAT gateway and adds NAT cost.
+# create_vpc = true
+# vpc_cidr   = "10.42.0.0/16"
+
+task_cpu           = 512
+task_memory        = 1024
+log_retention_days = 30
+
+enable_cloudfront_waf = false
+# Required only when enable_cloudfront_waf = true. CloudFront ACM certs must be in us-east-1.
+# cloudfront_tls_cert = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+
+tags = {
+  Project = "mcp-shell"
+}

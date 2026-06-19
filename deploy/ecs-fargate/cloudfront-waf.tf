@@ -1,0 +1,102 @@
+data "aws_cloudfront_cache_policy" "disabled" {
+  count = var.enable_cloudfront_waf ? 1 : 0
+  name  = "Managed-CachingDisabled"
+}
+
+resource "aws_cloudfront_origin_request_policy" "mcp" {
+  count = var.enable_cloudfront_waf ? 1 : 0
+  name  = "${local.name_prefix}-mcp-origin"
+
+  cookies_config {
+    cookie_behavior = "all"
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+
+    headers {
+      items = [
+        "Accept",
+        "Authorization",
+        "Content-Type",
+        "Last-Event-ID",
+        "Mcp-Protocol-Version",
+        "Mcp-Session-Id",
+      ]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "all"
+  }
+}
+
+resource "aws_wafv2_web_acl" "this" {
+  count    = var.enable_cloudfront_waf ? 1 : 0
+  provider = aws.us_east_1
+
+  name  = "${local.name_prefix}-waf"
+  scope = "CLOUDFRONT"
+
+  default_action {
+    allow {}
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "${local.name_prefix}-waf"
+    sampled_requests_enabled   = true
+  }
+}
+
+resource "aws_cloudfront_distribution" "this" {
+  count = var.enable_cloudfront_waf ? 1 : 0
+
+  enabled         = true
+  is_ipv6_enabled = true
+  aliases         = [var.hostname]
+  web_acl_id      = aws_wafv2_web_acl.this[0].arn
+
+  origin {
+    domain_name = aws_lb.this.dns_name
+    origin_id   = local.alb_origin_id
+
+    custom_origin_config {
+      http_port                = 80
+      https_port               = 443
+      origin_protocol_policy   = "https-only"
+      origin_ssl_protocols     = ["TLSv1.2"]
+      origin_keepalive_timeout = 60
+      origin_read_timeout      = 60
+    }
+  }
+
+  default_cache_behavior {
+    target_origin_id         = local.alb_origin_id
+    viewer_protocol_policy   = "redirect-to-https"
+    allowed_methods          = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+    cached_methods           = ["GET", "HEAD"]
+    compress                 = false
+    cache_policy_id          = data.aws_cloudfront_cache_policy.disabled[0].id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.mcp[0].id
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    acm_certificate_arn      = var.cloudfront_tls_cert
+    minimum_protocol_version = "TLSv1.2_2021"
+    ssl_support_method       = "sni-only"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.cloudfront_tls_cert != null
+      error_message = "cloudfront_tls_cert is required when enable_cloudfront_waf is true."
+    }
+  }
+}
