@@ -21,7 +21,7 @@ compose `.env` entries; the app receives only the runtime env vars shown here.
 
 | Logical input | Meaning | Runtime/profile mapping |
 |---|---|---|
-| `image_ref` | Full image ref including digest, such as `ghcr.io/<org>/mcp-shell@sha256:<digest>` | Container image reference |
+| `image_ref` | Full image ref including digest, such as `<your-registry>/mcp-shell@sha256:<digest>` | Container image reference |
 | `service_name` | Logical service name | `MCP_SHELL_SERVICE_NAME` |
 | `hostname` | Public custom domain, such as `mcp.example.com` | Ingress, DNS, TLS, and `public_base_url` source |
 | `tls_cert` | ACM ARN for AWS profiles, cert secret/path for k8s or compose | Profile-specific TLS input |
