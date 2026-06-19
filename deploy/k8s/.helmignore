@@ -1,0 +1,11 @@
+.git/
+.gitignore
+.DS_Store
+*.swp
+*.tmp
+*.bak
+*.orig
+*.local.yaml
+values.local.yaml
+charts/
+Chart.lock

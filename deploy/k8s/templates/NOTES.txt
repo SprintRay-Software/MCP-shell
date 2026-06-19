@@ -1,0 +1,20 @@
+mcp-shell has been rendered for one in-memory MCP transport instance.
+
+Release:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+
+Endpoints:
+  Health: {{ .Values.public_base_url }}/health
+  Ready:  {{ .Values.public_base_url }}/ready
+  MCP:    {{ .Values.public_base_url }}/mcp
+
+Check rollout:
+  kubectl rollout status deployment/{{ include "mcp-shell.fullname" . }} -n {{ .Release.Namespace }}
+
+Inspect logs:
+  kubectl logs deployment/{{ include "mcp-shell.fullname" . }} -n {{ .Release.Namespace }}
+
+If DNS is not active yet, point {{ .Values.hostname }} at the ingress address for this release.
+Uninstall with:
+  helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}

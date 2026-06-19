@@ -1,0 +1,4 @@
+# Replace <hostname> with the hostname value from .env before installing.
+<hostname> {
+	reverse_proxy 127.0.0.1:8000
+}
