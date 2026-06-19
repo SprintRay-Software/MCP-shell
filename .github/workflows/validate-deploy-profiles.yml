@@ -1,0 +1,81 @@
+name: validate-deploy-profiles
+
+# Validates the deploy/ deployment profiles only. The application CI
+# (lint/typecheck/test/build of src + test) is a SEPARATE concern and is
+# intentionally NOT run here.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ecs-fargate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.9
+      - name: fmt
+        run: terraform -chdir=deploy/ecs-fargate fmt -check -recursive
+      - name: init (no backend)
+        run: terraform -chdir=deploy/ecs-fargate init -backend=false -no-color
+      - name: validate
+        run: terraform -chdir=deploy/ecs-fargate validate -no-color
+
+  k8s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: lint
+        run: helm lint deploy/k8s
+      - name: template renders (eks-alb example)
+        run: helm template mcp-shell deploy/k8s -f deploy/k8s/examples/eks-alb.values.yaml > /dev/null
+      - name: env overlays render (dev + prod)
+        run: |
+          helm template mcp-shell-dev deploy/k8s -f deploy/k8s/environments/values-dev.yaml > /dev/null
+          helm template mcp-shell-prod deploy/k8s -f deploy/k8s/environments/values-prod.yaml > /dev/null
+      - name: single-node guard rejects replicas!=1
+        run: |
+          if helm template mcp-shell deploy/k8s \
+              -f deploy/k8s/examples/eks-alb.values.yaml \
+              --set replicaCount=2 > /dev/null 2>&1; then
+            echo "::error::single-node guard failed to reject replicaCount=2"
+            exit 1
+          fi
+          echo "guard correctly rejected replicaCount=2"
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: compose config (default + dev + prod env files)
+        run: |
+          for envfile in \
+            deploy/compose/.env.example \
+            deploy/compose/env.dev.example \
+            deploy/compose/env.prod.example; do
+            docker compose --env-file "$envfile" \
+              -f deploy/compose/docker-compose.yml config > /dev/null
+          done
+
+  # Stable aggregate check for branch protection. Require THIS job name as the
+  # single required check.
+  validate-deploy-profiles:
+    runs-on: ubuntu-latest
+    needs: [ecs-fargate, k8s, compose]
+    if: ${{ always() }}
+    steps:
+      - name: Gate on profile job results
+        run: |
+          if [[ "${{ needs.ecs-fargate.result }}" != "success" || \
+                "${{ needs.k8s.result }}" != "success" || \
+                "${{ needs.compose.result }}" != "success" ]]; then
+            echo "::error::a deploy-profile validation job did not succeed"
+            exit 1
+          fi
+          echo "all deploy-profile validations passed"

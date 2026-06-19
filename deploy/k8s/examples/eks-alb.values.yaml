@@ -1,0 +1,35 @@
+image_ref: ghcr.io/OWNER/mcp-shell@sha256:REPLACE_ME
+service_name: mcp-shell
+hostname: mcp.example.com
+tls_cert: arn:aws:acm:us-west-2:123456789012:certificate/REPLACE_ME
+auth0_issuer: https://TENANT.auth0.com/
+auth0_audience: https://mcp.example.com
+auth0_jwks_url: https://TENANT.auth0.com/.well-known/jwks.json
+public_base_url: https://mcp.example.com
+require_auth: true
+
+replicaCount: 1
+strategy:
+  type: Recreate
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /ready
+    alb.ingress.kubernetes.io/success-codes: "200"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
+  path: /
+  pathType: Prefix
+  tls:
+    enabled: false
+
+existingSecret:
+  name: ""

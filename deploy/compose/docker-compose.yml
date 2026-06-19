@@ -1,0 +1,28 @@
+services:
+  mcp-shell:
+    image: ${image_ref}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MCP_SHELL_SERVICE_NAME: ${service_name}
+      MCP_SHELL_AUTH_ISSUER: ${auth0_issuer}
+      MCP_SHELL_AUTH_AUDIENCE: ${auth0_audience}
+      MCP_SHELL_JWKS_URL: ${auth0_jwks_url}
+      MCP_SHELL_PUBLIC_BASE_URL: ${public_base_url}
+      MCP_SHELL_REQUIRE_AUTH: ${require_auth}
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - |
+          fetch('http://127.0.0.1:8000/ready')
+            .then((res) => {
+              if (!res.ok) process.exit(1)
+            })
+            .catch(() => process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

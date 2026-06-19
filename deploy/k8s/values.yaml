@@ -1,0 +1,97 @@
+image_ref: ghcr.io/OWNER/mcp-shell@sha256:REPLACE_ME
+imagePullPolicy: IfNotPresent
+
+service_name: mcp-shell
+hostname: mcp.example.com
+tls_cert: mcp-shell-tls
+auth0_issuer: https://TENANT.auth0.com/
+auth0_audience: https://mcp.example.com
+auth0_jwks_url: https://TENANT.auth0.com/.well-known/jwks.json
+public_base_url: https://mcp.example.com
+require_auth: true
+
+replicaCount: 1
+strategy:
+  type: Recreate
+
+containerPort: 8000
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+  path: /
+  pathType: Prefix
+  tls:
+    enabled: true
+    secretName: ""
+
+existingSecret:
+  name: ""
+
+secret:
+  create: false
+  name: ""
+  stringData: {}
+
+externalSecret:
+  enabled: false
+  apiVersion: external-secrets.io/v1
+  refreshInterval: 1h
+  secretStoreRef:
+    name: ""
+    kind: ClusterSecretStore
+  target:
+    name: ""
+    creationPolicy: Owner
+  data: []
+
+extraEnv: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+imagePullSecrets: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+readinessProbe:
+  path: /ready
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+livenessProbe:
+  path: /health
+  initialDelaySeconds: 15
+  periodSeconds: 20
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

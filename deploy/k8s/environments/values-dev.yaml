@@ -1,0 +1,13 @@
+image_ref: ghcr.io/example/mcp-shell@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+service_name: mcp-shell-dev
+hostname: dev.mcp.example.com
+tls_cert: mcp-shell-dev-tls
+auth0_issuer: https://dev-tenant.auth0.com/
+auth0_audience: https://dev.mcp.example.com
+auth0_jwks_url: https://dev-tenant.auth0.com/.well-known/jwks.json
+public_base_url: https://dev.mcp.example.com
+require_auth: true
+
+replicaCount: 1
+strategy:
+  type: Recreate
