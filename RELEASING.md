@@ -34,7 +34,7 @@ enforces all three (semver shape, tag == package.json, commit on main) before bu
 4. `image-publish.yml` runs, re-verifies `ci`, and prints the published digest in the job
    summary:
    ```
-   ghcr.io/SprintRay-Software/MCP-shell@sha256:...
+   ghcr.io/<owner>/<repo>@sha256:...
    ```
 5. **Consume the digest, not the tag.** Set each deployment's `image_ref` to the
    `@sha256:` digest form (immutable, auditable).
@@ -53,7 +53,8 @@ Configure on `main` in repo settings (or via `gh api`):
 Example (adjust org/repo and review the JSON before applying):
 
 ```sh
-gh api -X PUT repos/SprintRay-Software/MCP-shell/branches/main/protection \
+REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+gh api -X PUT "repos/$REPO/branches/main/protection" \
   --input branch-protection.json
 ```
 
