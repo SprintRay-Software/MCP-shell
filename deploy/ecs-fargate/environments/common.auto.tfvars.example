@@ -1,0 +1,9 @@
+# Shared promotion input. Keep one digest here and use it for every environment.
+image_ref = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
+
+# Shared runtime auth default. Override per env only if the deployment policy differs.
+require_auth = true
+
+# For single-env consumers, this can be uncommented and kept here.
+# Dev/prod consumers should set service_name in each environment overlay instead.
+# service_name = "mcp-shell"

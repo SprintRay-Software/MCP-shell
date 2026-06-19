@@ -1,0 +1,5 @@
+bucket         = "<prod-terraform-state-bucket>"
+key            = "mcp-shell/ecs-fargate/prod/terraform.tfstate"
+region         = "us-west-2"
+dynamodb_table = "<prod-terraform-lock-table>"
+encrypt        = true

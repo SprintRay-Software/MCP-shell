@@ -1,0 +1,73 @@
+name: Terraform plan
+
+on:
+  pull_request:
+    paths:
+      - "deploy/ecs-fargate/**"
+      - ".github/workflows/tf-plan.yml"
+      - ".github/scripts/tf.sh"
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  plan:
+    if: ${{ vars.TF_PLAN_ENABLED == 'true' }}
+    name: plan ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(vars.TF_PROD_ENABLED == 'true' && '[{"env":"dev","prefix":"DEV"},{"env":"prod","prefix":"PROD"}]' || '[{"env":"dev","prefix":"DEV"}]') }}
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_ROOT: deploy/ecs-fargate
+      TF_ENV: ${{ matrix.env }}
+      TF_BACKEND_BUCKET: ${{ vars[format('{0}_TF_BACKEND_BUCKET', matrix.prefix)] }}
+      TF_BACKEND_KEY: ${{ vars[format('{0}_TF_BACKEND_KEY', matrix.prefix)] }}
+      TF_BACKEND_REGION: ${{ vars[format('{0}_TF_BACKEND_REGION', matrix.prefix)] }}
+      TF_BACKEND_DYNAMODB_TABLE: ${{ vars[format('{0}_TF_BACKEND_DYNAMODB_TABLE', matrix.prefix)] }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.9
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars[format('{0}_PLAN_ROLE_ARN', matrix.prefix)] }}
+          aws-region: ${{ vars[format('{0}_TF_BACKEND_REGION', matrix.prefix)] }}
+
+      - name: Plan
+        run: bash .github/scripts/tf.sh plan "$TF_ENV"
+
+      - name: Add plan to job summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/mcp-shell-$TF_ENV.plan.md" ]; then
+            cat "$RUNNER_TEMP/mcp-shell-$TF_ENV.plan.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post plan to PR
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const path = `${process.env.RUNNER_TEMP}/mcp-shell-${process.env.TF_ENV}.plan.md`;
+            if (!fs.existsSync(path)) return;
+            const body = fs.readFileSync(path, "utf8").slice(0, 60000);
+            await github.rest.pulls.createReview({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+              event: "COMMENT",
+              body
+            });

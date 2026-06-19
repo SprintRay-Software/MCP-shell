@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+command="${1:?usage: tf.sh <plan|apply|zero-diff> <dev|prod>}"
+env_name="${2:?usage: tf.sh <plan|apply|zero-diff> <dev|prod>}"
+
+root="${TF_ROOT:-deploy/ecs-fargate}"
+backend_file="environments/${env_name}.backend.hcl"
+common_vars="environments/common.auto.tfvars"
+env_vars="environments/${env_name}.tfvars"
+plan_file="${RUNNER_TEMP:-/tmp}/mcp-shell-${env_name}.tfplan"
+plan_text="${RUNNER_TEMP:-/tmp}/mcp-shell-${env_name}.plan.txt"
+plan_md="${RUNNER_TEMP:-/tmp}/mcp-shell-${env_name}.plan.md"
+
+require_env() {
+  local name="$1"
+  if [ -z "${!name:-}" ]; then
+    echo "Missing required environment variable: ${name}" >&2
+    exit 1
+  fi
+}
+
+render_backend() {
+  require_env TF_BACKEND_BUCKET
+  require_env TF_BACKEND_KEY
+  require_env TF_BACKEND_REGION
+  require_env TF_BACKEND_DYNAMODB_TABLE
+
+  cat > "${root}/${backend_file}" <<EOF_BACKEND
+bucket         = "${TF_BACKEND_BUCKET}"
+key            = "${TF_BACKEND_KEY}"
+region         = "${TF_BACKEND_REGION}"
+dynamodb_table = "${TF_BACKEND_DYNAMODB_TABLE}"
+encrypt        = true
+EOF_BACKEND
+}
+
+init_and_validate() {
+  render_backend
+  terraform -chdir="${root}" init -reconfigure -backend-config="${backend_file}"
+  terraform -chdir="${root}" validate -no-color
+}
+
+write_plan_markdown() {
+  local status="$1"
+  {
+    echo "## Terraform plan (${env_name})"
+    echo
+    echo "Status: ${status}"
+    echo
+    echo '```hcl'
+    cat "${plan_text}"
+    echo '```'
+  } > "${plan_md}"
+}
+
+run_plan() {
+  local mode="$1"
+  set +e
+  terraform -chdir="${root}" plan \
+    -input=false \
+    -no-color \
+    -detailed-exitcode \
+    -out="${plan_file}" \
+    -var-file="${common_vars}" \
+    -var-file="${env_vars}" > "${plan_text}" 2>&1
+  local exit_code=$?
+  set -e
+
+  if [ "${exit_code}" -eq 0 ]; then
+    write_plan_markdown "zero-diff"
+    return 0
+  fi
+
+  if [ "${exit_code}" -eq 2 ]; then
+    write_plan_markdown "diff detected"
+    if [ "${mode}" = "zero-diff" ]; then
+      cat "${plan_text}"
+      echo "Expected zero-diff plan for ${env_name}, but Terraform found changes." >&2
+      exit 1
+    fi
+    return 2
+  fi
+
+  write_plan_markdown "failed"
+  cat "${plan_text}"
+  exit "${exit_code}"
+}
+
+case "${command}" in
+  plan)
+    init_and_validate
+    run_plan plan || true
+    ;;
+  apply)
+    init_and_validate
+    run_plan apply || true
+    terraform -chdir="${root}" apply -input=false -auto-approve "${plan_file}"
+    ;;
+  zero-diff)
+    init_and_validate
+    run_plan zero-diff
+    ;;
+  *)
+    echo "Unknown command: ${command}" >&2
+    exit 1
+    ;;
+esac

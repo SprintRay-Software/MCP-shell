@@ -12,3 +12,9 @@ review/*.log
 !.env.example
 # os
 .DS_Store
+# terraform working artifacts
+**/.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+crash.log

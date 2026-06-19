@@ -1,0 +1,86 @@
+name: Terraform apply
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "deploy/ecs-fargate/**"
+      - ".github/workflows/tf-apply.yml"
+      - ".github/scripts/tf.sh"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_ROOT: deploy/ecs-fargate
+
+jobs:
+  apply-dev:
+    if: ${{ github.event_name == 'push' && vars.TF_PLAN_ENABLED == 'true' }}
+    name: apply dev
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      TF_ENV: dev
+      TF_BACKEND_BUCKET: ${{ vars.DEV_TF_BACKEND_BUCKET }}
+      TF_BACKEND_KEY: ${{ vars.DEV_TF_BACKEND_KEY }}
+      TF_BACKEND_REGION: ${{ vars.DEV_TF_BACKEND_REGION }}
+      TF_BACKEND_DYNAMODB_TABLE: ${{ vars.DEV_TF_BACKEND_DYNAMODB_TABLE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.9
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEV_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.DEV_TF_BACKEND_REGION }}
+
+      - name: Apply
+        run: bash .github/scripts/tf.sh apply "$TF_ENV"
+
+      - name: Zero-diff recheck
+        run: bash .github/scripts/tf.sh zero-diff "$TF_ENV"
+
+  apply-prod:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.TF_PLAN_ENABLED == 'true' && vars.TF_PROD_ENABLED == 'true' }}
+    name: apply prod
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      TF_ENV: prod
+      TF_BACKEND_BUCKET: ${{ vars.PROD_TF_BACKEND_BUCKET }}
+      TF_BACKEND_KEY: ${{ vars.PROD_TF_BACKEND_KEY }}
+      TF_BACKEND_REGION: ${{ vars.PROD_TF_BACKEND_REGION }}
+      TF_BACKEND_DYNAMODB_TABLE: ${{ vars.PROD_TF_BACKEND_DYNAMODB_TABLE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.9
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.PROD_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.PROD_TF_BACKEND_REGION }}
+
+      - name: Apply promoted digest
+        run: bash .github/scripts/tf.sh apply "$TF_ENV"
+
+      - name: Zero-diff recheck
+        run: bash .github/scripts/tf.sh zero-diff "$TF_ENV"

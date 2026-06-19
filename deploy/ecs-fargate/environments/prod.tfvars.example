@@ -1,0 +1,27 @@
+aws_region = "us-west-2"
+
+service_name    = "mcp-shell-prod"
+hostname        = "mcp.example.com"
+tls_cert        = "arn:aws:acm:us-west-2:<account-id>:certificate/<prod-certificate-id>"
+auth0_issuer    = "https://prod-tenant.example.auth0.com/"
+auth0_audience  = "https://mcp.example.com"
+auth0_jwks_url  = "https://prod-tenant.example.auth0.com/.well-known/jwks.json"
+public_base_url = "https://mcp.example.com"
+
+# BYO VPC is the default path.
+create_vpc         = false
+vpc_id             = "vpc-<prod-vpc-id>"
+public_subnet_ids  = ["subnet-<prod-public-a>", "subnet-<prod-public-b>"]
+private_subnet_ids = ["subnet-<prod-private-a>", "subnet-<prod-private-b>"]
+
+task_cpu           = 512
+task_memory        = 1024
+log_retention_days = 30
+
+enable_cloudfront_waf = false
+# cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<prod-cloudfront-certificate-id>"
+
+tags = {
+  Project     = "mcp-shell"
+  Environment = "prod"
+}
