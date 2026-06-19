@@ -12,6 +12,7 @@ ALB-fronted Fargate task. The default path is ALB-only. CloudFront and WAF are a
 - An AWS account with credentials for the target region.
 - A regional ACM certificate ARN in `tls_cert` for `hostname`.
 - Auth0 issuer, audience, and JWKS URL for this tenant.
+- Auth0 tenant setup: see [../AUTH0.md](../AUTH0.md).
 - A digest-pinned container image; see `../IMAGE.md`.
 - Either an existing VPC with public and private subnets, or `create_vpc = true`.
 - Shared Terraform state bootstrap from `../aws-bootstrap.md`.
