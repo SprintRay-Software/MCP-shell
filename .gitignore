@@ -1,0 +1,14 @@
+# deps & build
+node_modules/
+dist/
+# codex scratch & raw planning logs
+.codex-runs/
+plan/*.log
+review/*.log
+*.log
+# env & secrets
+.env
+.env.*
+!.env.example
+# os
+.DS_Store
