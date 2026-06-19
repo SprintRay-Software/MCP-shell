@@ -45,6 +45,7 @@ must avoid two live instances at once or explicitly accept short single-instance
 
 ## Shared docs
 
+- Auth0 tenant setup: [deploy/AUTH0.md](./AUTH0.md).
 - Image distribution and BYO image path: `deploy/IMAGE.md`.
 - Environment model: dev/prod is optional, profile-native, and documented in `deploy/ENVIRONMENTS.md`.
 - AWS account bootstrap for state, locking, and optional OIDC: `deploy/aws-bootstrap.md`.

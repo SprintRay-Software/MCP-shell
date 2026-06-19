@@ -13,6 +13,7 @@ This profile does not create cloud infrastructure, DNS records, certificates, or
 - A digest-pinned `image_ref`; see `../IMAGE.md`.
 - Caddy installed on the host if you want public HTTPS.
 - A hostname you control, plus Auth0 issuer, audience, and JWKS URL for this instance.
+- Auth0 tenant setup: see [../AUTH0.md](../AUTH0.md).
 
 ## 3. Single-node caveat
 

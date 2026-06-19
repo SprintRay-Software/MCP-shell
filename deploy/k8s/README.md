@@ -13,6 +13,7 @@ behind your existing ingress stack. This chart is not an EKS-from-scratch instal
 - A TLS input in `tls_cert`: ACM ARN for AWS Load Balancer Controller, or a Kubernetes TLS secret
   name for generic ingress.
 - Per-tenant Auth0 issuer, audience, and JWKS URL.
+- Auth0 tenant setup: see [../AUTH0.md](../AUTH0.md).
 
 ## 3. Single-node caveat
 
