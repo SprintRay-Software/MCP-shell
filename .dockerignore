@@ -7,3 +7,10 @@ dist
 coverage
 test
 .codex-runs
+# operator-filled terraform inputs must never enter the build context
+*.tfvars
+*.tfvars.json
+*.auto.tfvars
+*.auto.tfvars.json
+backend.hcl
+*.backend.hcl
