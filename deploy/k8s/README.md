@@ -73,11 +73,10 @@ valid Auth0 bearer token that has the required MCP scopes for your adapter.
 
 ## 8. Image override
 
-For shipped adapters, use the public digest-pinned GHCR image from `../IMAGE.md`. For custom
-adapters, build your own image and set only `image_ref`.
+Build from source, push to your own registry, and set only `image_ref`. See `../IMAGE.md`.
 
 ```yaml
-image_ref: ghcr.io/OWNER/mcp-shell@sha256:REPLACE_ME
+image_ref: 123456789012.dkr.ecr.us-west-2.amazonaws.com/mcp-shell@sha256:<digest>
 ```
 
 ## 9. Teardown

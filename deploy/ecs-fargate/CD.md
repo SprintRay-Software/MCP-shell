@@ -78,7 +78,7 @@ enabled, and require reviewers on `prod`.
 Set the promoted digest once in `deploy/ecs-fargate/environments/common.auto.tfvars`:
 
 ```hcl
-image_ref = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
+image_ref = "123456789012.dkr.ecr.us-west-2.amazonaws.com/mcp-shell@sha256:<digest>"
 ```
 
 Then fill `dev.tfvars` and, if production is enabled, `prod.tfvars`. Keep the §4 logical inputs

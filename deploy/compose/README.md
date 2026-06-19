@@ -96,7 +96,7 @@ requires.
 Set `image_ref` in `.env` to any compatible image, preferably digest-pinned:
 
 ```sh
-image_ref=ghcr.io/your-org/mcp-shell@sha256:<digest>
+image_ref=123456789012.dkr.ecr.us-west-2.amazonaws.com/mcp-shell@sha256:<digest>
 ```
 
 Custom-adapter users build and publish their own image, then change only `image_ref`.

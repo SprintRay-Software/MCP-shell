@@ -1,0 +1,55 @@
+# mcp-shell
+
+A reusable governed MCP server shell: you supply one `GovernedAdapter`; the shell adds Streamable-HTTP transport, Auth0/JWT auth, scope-gated capability visibility, and audit logging.
+
+The adapter seam is `src/core/types.ts`; `src/adapters/example` is the worked example.
+
+## What this is
+
+`src/core/` is the reusable shell that owns transport, auth, capability filtering, and audit flow.
+`src/adapters/` is the plug-in seam where a concrete adapter declares scopes and capabilities.
+Consumers clone this source repo, provide or select an adapter, build an image, and deploy that image in their own account.
+Deployment profiles consume only the built image digest and profile inputs.
+
+## Stand it up in your own account
+
+1. Clone and verify locally: `npm ci && npm run build && npm test`.
+2. Set up Auth0 in your tenant: [deploy/AUTH0.md](deploy/AUTH0.md).
+3. Build the image from source and push to your own registry, usually ECR on AWS: [deploy/IMAGE.md](deploy/IMAGE.md).
+4. Pick a deploy profile and fill its inputs: [deploy/README.md](deploy/README.md).
+5. Deploy, fastest with ECS Fargate: [deploy/ecs-fargate/README.md](deploy/ecs-fargate/README.md).
+6. Verify `/health`, `/ready`, an unauthenticated `/mcp` bearer challenge, then scoped `tools/list`: [deploy/AUTH0.md step 7](deploy/AUTH0.md#7-mint-and-test-a-token).
+
+## Deploy profiles
+
+| Profile | Use when | Doc |
+|---|---|---|
+| ECS Fargate | You have an AWS account and want the fastest managed profile. | [deploy/ecs-fargate/README.md](deploy/ecs-fargate/README.md) |
+| Kubernetes | You already have a cluster and ingress stack. | [deploy/k8s/README.md](deploy/k8s/README.md) |
+| Compose | You want a VPS, local host, or smallest footprint. | [deploy/compose/README.md](deploy/compose/README.md) |
+| Lambda | Roadmap only; the app needs stateless transport or external session storage first. | [deploy/lambda/README.md](deploy/lambda/README.md) |
+
+For the shared logical input contract, start at [deploy/README.md](deploy/README.md).
+
+## Documentation map
+
+- Deploy profile router: [deploy/README.md](deploy/README.md)
+- Image build and registry path: [deploy/IMAGE.md](deploy/IMAGE.md)
+- Auth0 tenant setup: [deploy/AUTH0.md](deploy/AUTH0.md)
+- Environment model: [deploy/ENVIRONMENTS.md](deploy/ENVIRONMENTS.md)
+- AWS bootstrap: [deploy/aws-bootstrap.md](deploy/aws-bootstrap.md)
+- Maintainer release flow: [RELEASING.md](RELEASING.md)
+
+## Local development
+
+| Command | Script |
+|---|---|
+| `npm run dev` | `tsx watch src/server.ts` |
+| `npm run build` | `tsc -p tsconfig.json` |
+| `npm test` | `vitest run` |
+| `npm run lint` | `eslint .` |
+| `npm run format` | `prettier --write package.json tsconfig.json "*.{js,ts}" "src/**/*.ts" "test/**/*.ts"` |
+
+## Releasing / maintainers
+
+See [RELEASING.md](RELEASING.md).
