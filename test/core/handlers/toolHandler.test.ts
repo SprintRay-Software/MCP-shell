@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { createCapabilityRegistry } from '../../../src/core/capabilityRegistry.js'
 import { installToolHandler } from '../../../src/core/handlers/toolHandler.js'
 import type { GovernedAdapter } from '../../../src/core/types.js'
+import { captureStdout } from '../../support/stdout.js'
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>
 type Handler = (request: unknown, extra: Extra) => Promise<unknown> | unknown
@@ -45,6 +46,52 @@ describe('tool handler', () => {
 
     expect(result.content[0]).toMatchObject({ type: 'text', text: '{"message":"hi"}' })
     expect(calls).toEqual(['hi:req-1'])
+  })
+
+  test('returns tool_error and emits error audit when the handler throws', async () => {
+    const adapter = exampleAdapter([])
+    const call = install({
+      ...adapter,
+      tools: [
+        {
+          ...adapter.tools[0]!,
+          handler: () => {
+            throw new Error('adapter boom')
+          },
+        },
+      ],
+    })
+
+    const { result, records } = await captureStdout(() =>
+      call(
+        {
+          method: 'tools/call',
+          params: { name: 'example_ping', arguments: { message: 'hi', token: 'secret' } },
+        },
+        extra(['example:tool:read']),
+      ),
+    )
+    const toolResult = result as CallToolResult
+
+    expect(toolResult.isError).toBe(true)
+    expect(toolResult.content[0]).toMatchObject({
+      type: 'text',
+      text: 'tool_error: adapter boom',
+    })
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      event: 'mcp_capability_access',
+      kind: 'tool',
+      capability: 'example_ping',
+      decision: 'error',
+      subject: 'user-1',
+      clientId: 'client-1',
+      requestId: 'req-1',
+      requiredScopes: ['example:tool:read'],
+      error: 'adapter boom',
+      args: { message: 'hi', token: '[Redacted]' },
+      latencyMs: expect.any(Number),
+    })
   })
 
   test('throws invalid params for unknown tools and rejects invalid args without invoking', async () => {
