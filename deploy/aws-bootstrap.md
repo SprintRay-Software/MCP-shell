@@ -4,6 +4,12 @@ AWS-backed profiles share one per-account bootstrap layer. Create it once for ea
 backend region, then point profiles at the resulting backend settings. Profiles consume these
 outputs; they do not create their own state bucket, lock table, or OIDC provider.
 
+## Scripted bootstrap
+
+After `aws sso login`, run `scripts/bootstrap-aws.sh > deploy/ecs-fargate/backend.hcl` from the repo
+root to create missing backend resources and write an ECS backend file. The manual sections below
+remain the resource contract.
+
 ## Required backend resources
 
 - S3 bucket for Terraform state.
