@@ -20,6 +20,10 @@ log_retention_days = 14
 
 enable_cloudfront_waf = false
 # cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<dev-cloudfront-certificate-id>"
+# waf_rate_limit_per_5m          = 2000
+# enable_waf_anonymous_ip_list   = false
+# enable_alb_deletion_protection = false
+# cloudfront_retain_on_delete    = false
 
 tags = {
   Project     = "mcp-shell"

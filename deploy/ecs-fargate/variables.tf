@@ -119,8 +119,20 @@ variable "log_retention_days" {
   default     = 30
 }
 
+variable "enable_alb_deletion_protection" {
+  description = "Prevent accidental ALB deletion until intentionally disabled."
+  type        = bool
+  default     = false
+}
+
 variable "enable_cloudfront_waf" {
   description = "Enable optional CloudFront distribution and CLOUDFRONT-scope WAF."
+  type        = bool
+  default     = false
+}
+
+variable "cloudfront_retain_on_delete" {
+  description = "Retain and disable the CloudFront distribution instead of deleting it during destroy."
   type        = bool
   default     = false
 }
@@ -137,6 +149,18 @@ variable "cloudfront_tls_cert" {
     )
     error_message = "cloudfront_tls_cert must be a us-east-1 ACM certificate ARN."
   }
+}
+
+variable "waf_rate_limit_per_5m" {
+  description = "Maximum requests per source IP over five minutes before the WAF rate rule blocks traffic."
+  type        = number
+  default     = 2000
+}
+
+variable "enable_waf_anonymous_ip_list" {
+  description = "Enable AWSManagedRulesAnonymousIpList in the CloudFront WAF."
+  type        = bool
+  default     = false
 }
 
 variable "tags" {

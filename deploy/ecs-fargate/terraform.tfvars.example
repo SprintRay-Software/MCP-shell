@@ -27,6 +27,10 @@ log_retention_days = 30
 enable_cloudfront_waf = false
 # Required only when enable_cloudfront_waf = true. CloudFront ACM certs must be in us-east-1.
 # cloudfront_tls_cert = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+# waf_rate_limit_per_5m          = 2000
+# enable_waf_anonymous_ip_list   = false
+# enable_alb_deletion_protection = false
+# cloudfront_retain_on_delete    = false
 
 tags = {
   Project = "mcp-shell"
