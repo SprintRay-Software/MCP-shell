@@ -13,6 +13,8 @@ Deployment profiles consume only the built image digest and profile inputs.
 
 ## Stand it up in your own account
 
+Full step-by-step: [SETUP.md](SETUP.md).
+
 1. Clone and verify locally: `npm ci && npm run build && npm test`.
 2. Set up Auth0 in your tenant: [deploy/AUTH0.md](deploy/AUTH0.md).
 3. Build the image from source and push to your own registry, usually ECR on AWS: [deploy/IMAGE.md](deploy/IMAGE.md).
@@ -33,6 +35,9 @@ For the shared logical input contract, start at [deploy/README.md](deploy/README
 
 ## Documentation map
 
+- Setup / onboarding: [SETUP.md](SETUP.md)
+- Architecture diagram: [docs/architecture.drawio](docs/architecture.drawio)
+- Auth sequence diagram: [docs/auth.html](docs/auth.html)
 - Deploy profile router: [deploy/README.md](deploy/README.md)
 - Image build and registry path: [deploy/IMAGE.md](deploy/IMAGE.md)
 - Auth0 tenant setup: [deploy/AUTH0.md](deploy/AUTH0.md)

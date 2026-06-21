@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>mcp-shell — Auth0 login + JWT validation sequence</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 24px; background:#fafafa; color:#111; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  p.sub { color:#555; margin: 0 0 20px; font-size: 14px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .mermaid { background:#fff; border:1px solid #e3e3e3; border-radius:8px; padding:20px; }
+  .legend { margin-top:16px; font-size:13px; color:#444; line-height:1.5; }
+  .legend b { color:#111; }
+  code { background:#eee; padding:1px 5px; border-radius:4px; font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>mcp-shell — Auth0 login &amp; per-request JWT validation</h1>
+  <p class="sub">OAuth 2.0 (authorization-code + PKCE). mcp-shell is a pure <b>resource server</b>: it serves discovery and validates RS256 JWTs. The browser login is entirely out-of-band from our VPC.</p>
+  <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Client as MCP Client (Claude.ai / Code)
+    actor Browser as User Browser
+    participant Shell as mcp-shell (resource server)
+    participant Auth0 as Auth0 (authz server + login)
+
+    rect rgb(237,243,255)
+    note over Client,Auth0: Discovery — bootstraps client to Auth0 (touches mcp-shell)
+    Client->>Shell: POST /mcp (no token)
+    Shell-->>Client: 401 WWW-Authenticate Bearer resource_metadata=.../.well-known/oauth-protected-resource/mcp
+    Client->>Shell: GET /.well-known/oauth-protected-resource/mcp
+    Shell-->>Client: resource, authorization_servers [Auth0 issuer], scopes_supported
+    Client->>Shell: GET /.well-known/oauth-authorization-server
+    Shell->>Auth0: GET /.well-known/openid-configuration
+    Auth0-->>Shell: OIDC metadata (authorize, token, jwks_uri)
+    Shell-->>Client: AS metadata — Auth0 endpoints, response_type=code, PKCE S256
+    end
+
+    rect rgb(255,238,238)
+    note over Browser,Auth0: Browser login — OUT OF BAND, never touches the VPC / mcp-shell
+    Client->>Browser: open Auth0 /authorize (code + PKCE, redirect_uri = client own)
+    Browser->>Auth0: user authenticates on Auth0-hosted login UI
+    Auth0-->>Browser: 302 to client callback with authorization code
+    Browser->>Client: deliver code
+    Client->>Auth0: POST /oauth/token (code + PKCE verifier)
+    Auth0-->>Client: RS256 access token (iss, aud, exp, scope / permissions)
+    end
+
+    rect rgb(232,245,233)
+    note over Client,Auth0: Authenticated call — validated per request (touches mcp-shell)
+    Client->>Shell: POST /mcp + Authorization Bearer token
+    Shell->>Auth0: GET JWKS (first use / cache miss)
+    Auth0-->>Shell: signing keys (cached per-process)
+    Shell->>Shell: verify iss aud RS256 exp, map scope+permissions to principal
+    Shell->>Shell: authorize capability (allOf / anyOf scopes)
+    Shell-->>Client: tool result (or scoped denial / filtered empty list)
+    end
+  </pre>
+
+  <div class="legend">
+    <b>Reading it</b> — three bands:<br/>
+    <b>Blue (discovery):</b> the <code>401</code> challenge hands the client a metadata URL; the client learns Auth0 is the authz server. mcp-shell live-proxies Auth0's OIDC doc at <code>/.well-known/oauth-authorization-server</code>.<br/>
+    <b>Red (login):</b> browser ↔ Auth0 only — Auth0 hosts the login UI, the callback belongs to the <i>client's</i> Auth0 app, not mcp-shell. None of this reaches our infrastructure.<br/>
+    <b>Green (authenticated):</b> every <code>/mcp</code> call carries the Bearer token; mcp-shell validates <code>iss</code>/<code>aud</code>/RS256/<code>exp</code> against cached JWKS, then gates each tool/resource/prompt by scope. Failures fail closed with an identical <code>401</code> (token never echoed).<br/>
+    Config: <code>MCP_SHELL_AUTH_ISSUER</code>, <code>MCP_SHELL_AUTH_AUDIENCE</code>, <code>MCP_SHELL_JWKS_URL</code>, <code>MCP_SHELL_PUBLIC_BASE_URL</code>. Scopes are derived from the active adapter's <code>requiredScopes</code>, not an env var.
+  </div>
+</div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', sequence: { actorMargin: 90, width: 200, mirrorActors: false } });
+</script>
+</body>
+</html>
