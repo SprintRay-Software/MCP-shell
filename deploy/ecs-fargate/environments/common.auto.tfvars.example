@@ -1,9 +1,49 @@
-# Shared promotion input. Keep one digest here and use it for every environment.
+# ECS Fargate control panel - shared promotable inputs.
+# SHARED file for explicit var-file layering: pass this before the selected env file.
+# CD/helper order: -var-file=environments/common.auto.tfvars -var-file=environments/<env>.tfvars
+# See deploy/ENVIRONMENTS.md for the environment model.
+# See docs/HARDENING.md for hardening toggle context.
+# Do not rename this file; it mirrors the CD helper's common.auto.tfvars input.
+
+# 1. Image & promotion
+# Promote only this digest across environments. Dev and prod should consume the same image_ref.
 image_ref = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
 
-# Shared runtime auth default. Override per env only if the deployment policy differs.
-require_auth = true
-
-# For single-env consumers, this can be uncommented and kept here.
-# Dev/prod consumers should set service_name in each environment overlay instead.
+# 2. Public endpoint
+# Not set here. Keep service_name, hostname, public_base_url, and tls_cert in env files.
+# Optional single-env default if no env overlay owns service_name.
 # service_name = "mcp-shell"
+
+# 3. Auth0 identity
+# Shared runtime auth default. Override per env only if deployment policy differs.
+require_auth = true
+# Keep auth0_issuer, auth0_audience, and auth0_jwks_url in the env file.
+
+# 4. AWS & network
+# Not set here. Keep aws_region, VPC, and subnet choices in env files.
+
+# 5. Runtime & logs
+# Not set here. Keep task_cpu, task_memory, and log_retention_days in env files.
+
+# 6. Hardening
+# Use env files when hardening differs by environment; uncomment here only for a shared policy.
+# Adds optional CloudFront and WAF in front of the ALB; default false keeps edge off.
+# enable_cloudfront_waf = false
+
+# Supplies a shared us-east-1 ACM cert for CloudFront aliases; default null keeps edge TLS off.
+# cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<cloudfront-certificate-id>"
+
+# Blocks source IPs above this five-minute request count when WAF is on; default 2000 is dormant until WAF is enabled.
+# waf_rate_limit_per_5m = 2000
+
+# Adds the AWS anonymous IP managed rule group when WAF is on; default false avoids surprise blocking.
+# enable_waf_anonymous_ip_list = false
+
+# Protects the ALB from accidental deletion; default false keeps teardown available until intentionally hardened.
+# enable_alb_deletion_protection = false
+
+# Retains and disables CloudFront on destroy; default false keeps starter cleanup straightforward.
+# cloudfront_retain_on_delete = false
+
+# 7. Tags
+# Not set here. Keep tags in env files so AWS inventory shows the target environment.

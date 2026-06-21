@@ -1,37 +1,67 @@
-aws_region = "us-west-2"
+# ECS Fargate control panel - single environment.
+# See deploy/ENVIRONMENTS.md for the environment model.
+# See docs/HARDENING.md for hardening toggle context.
 
-image_ref       = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
+# 1. Image & promotion
+# Promote only this digest across environments. Do not deploy mutable tags.
+image_ref = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
+
+# 2. Public endpoint
+# Service identity and DNS/TLS surface. public_base_url is normally https://<hostname>.
 service_name    = "mcp-shell"
 hostname        = "mcp.example.com"
-tls_cert        = "arn:aws:acm:us-west-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
-auth0_issuer    = "https://example.auth0.com/"
-auth0_audience  = "https://mcp-shell.example.com"
-auth0_jwks_url  = "https://example.auth0.com/.well-known/jwks.json"
 public_base_url = "https://mcp.example.com"
-require_auth    = true
+tls_cert        = "arn:aws:acm:us-west-2:123456789012:certificate/00000000-0000-0000-0000-000000000000"
 
-# BYO VPC is the default path.
+# 3. Auth0 identity
+# Keep the issuer, audience, and JWKS URL in the same Auth0 tenant family.
+require_auth   = true
+auth0_issuer   = "https://example.auth0.com/"
+auth0_audience = "https://mcp-shell.example.com"
+auth0_jwks_url = "https://example.auth0.com/.well-known/jwks.json"
+
+# 4. AWS & network
+# Provider/log region. Keep backend.hcl region aligned unless documented otherwise.
+aws_region = "us-west-2"
+
+# BYO VPC is the default path for real deployments.
 create_vpc         = false
 vpc_id             = "vpc-0123456789abcdef0"
 public_subnet_ids  = ["subnet-0123456789abcdef0", "subnet-11111111111111111"]
 private_subnet_ids = ["subnet-22222222222222222", "subnet-33333333333333333"]
 
-# Starter VPC path. This creates one NAT gateway and adds NAT cost.
+# Optional starter VPC path. This creates one NAT gateway and adds NAT cost.
 # create_vpc = true
 # vpc_cidr   = "10.42.0.0/16"
 
+# 5. Runtime & logs
+# Fargate task sizing and CloudWatch log retention.
 task_cpu           = 512
 task_memory        = 1024
 log_retention_days = 30
 
+# 6. Hardening
+# See docs/HARDENING.md before enabling these. Defaults keep starter teardown easy.
+# Adds optional CloudFront and WAF in front of the ALB; default false keeps edge off.
 enable_cloudfront_waf = false
-# Required only when enable_cloudfront_waf = true. CloudFront ACM certs must be in us-east-1.
-# cloudfront_tls_cert = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
-# waf_rate_limit_per_5m          = 2000
-# enable_waf_anonymous_ip_list   = false
-# enable_alb_deletion_protection = false
-# cloudfront_retain_on_delete    = false
 
+# Supplies the us-east-1 ACM cert required for CloudFront aliases; default null keeps edge TLS off.
+# cloudfront_tls_cert = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+
+# Blocks source IPs above this five-minute request count when WAF is on; default 2000 is dormant until WAF is enabled.
+# waf_rate_limit_per_5m = 2000
+
+# Adds the AWS anonymous IP managed rule group when WAF is on; default false avoids surprise blocking.
+# enable_waf_anonymous_ip_list = false
+
+# Protects the ALB from accidental deletion; default false keeps teardown available until intentionally hardened.
+# enable_alb_deletion_protection = false
+
+# Retains and disables CloudFront on destroy; default false keeps starter cleanup straightforward.
+# cloudfront_retain_on_delete = false
+
+# 7. Tags
+# Additional AWS tags merged into provider defaults and created resources.
 tags = {
   Project = "mcp-shell"
 }

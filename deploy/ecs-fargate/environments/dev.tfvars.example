@@ -1,30 +1,67 @@
-aws_region = "us-west-2"
+# ECS Fargate control panel - dev environment.
+# See deploy/ENVIRONMENTS.md for the environment model.
+# See docs/HARDENING.md for hardening toggle context.
 
+# 1. Image & promotion
+# image_ref is intentionally loaded from environments/common.auto.tfvars first.
+# Promote only the digest in that shared file across environments.
+
+# 2. Public endpoint
+# Dev service identity and DNS/TLS surface. public_base_url is normally https://<hostname>.
 service_name    = "mcp-shell-dev"
 hostname        = "dev.mcp.example.com"
-tls_cert        = "arn:aws:acm:us-west-2:<account-id>:certificate/<dev-certificate-id>"
-auth0_issuer    = "https://dev-tenant.example.auth0.com/"
-auth0_audience  = "https://dev.mcp.example.com"
-auth0_jwks_url  = "https://dev-tenant.example.auth0.com/.well-known/jwks.json"
 public_base_url = "https://dev.mcp.example.com"
+tls_cert        = "arn:aws:acm:us-west-2:<account-id>:certificate/<dev-certificate-id>"
 
-# BYO VPC is the default path.
+# 3. Auth0 identity
+# require_auth is loaded from common.auto.tfvars; uncomment here only for an env-specific policy override.
+# require_auth = true
+auth0_issuer   = "https://dev-tenant.example.auth0.com/"
+auth0_audience = "https://dev.mcp.example.com"
+auth0_jwks_url = "https://dev-tenant.example.auth0.com/.well-known/jwks.json"
+
+# 4. AWS & network
+# Provider/log region. Keep backend.hcl region aligned unless documented otherwise.
+aws_region = "us-west-2"
+
+# BYO VPC is the default path for real deployments.
 create_vpc         = false
 vpc_id             = "vpc-<dev-vpc-id>"
 public_subnet_ids  = ["subnet-<dev-public-a>", "subnet-<dev-public-b>"]
 private_subnet_ids = ["subnet-<dev-private-a>", "subnet-<dev-private-b>"]
 
+# Optional starter VPC path. This creates one NAT gateway and adds NAT cost.
+# create_vpc = true
+# vpc_cidr   = "10.42.0.0/16"
+
+# 5. Runtime & logs
+# Dev keeps shorter log retention than prod.
 task_cpu           = 512
 task_memory        = 1024
 log_retention_days = 14
 
+# 6. Hardening
+# See docs/HARDENING.md before enabling these. Defaults keep starter teardown easy.
+# Adds optional CloudFront and WAF in front of the ALB; default false keeps edge off.
 enable_cloudfront_waf = false
-# cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<dev-cloudfront-certificate-id>"
-# waf_rate_limit_per_5m          = 2000
-# enable_waf_anonymous_ip_list   = false
-# enable_alb_deletion_protection = false
-# cloudfront_retain_on_delete    = false
 
+# Supplies the us-east-1 ACM cert required for CloudFront aliases; default null keeps edge TLS off.
+# cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<dev-cloudfront-certificate-id>"
+
+# Blocks source IPs above this five-minute request count when WAF is on; default 2000 is dormant until WAF is enabled.
+# waf_rate_limit_per_5m = 2000
+
+# Adds the AWS anonymous IP managed rule group when WAF is on; default false avoids surprise blocking.
+# enable_waf_anonymous_ip_list = false
+
+# Protects the ALB from accidental deletion; default false keeps dev teardown available.
+# enable_alb_deletion_protection = false
+
+# Retains and disables CloudFront on destroy; default false keeps dev cleanup straightforward.
+# cloudfront_retain_on_delete = false
+
+# 7. Tags
+# Environment tags make ownership visible in AWS billing and inventory.
 tags = {
   Project     = "mcp-shell"
   Environment = "dev"
