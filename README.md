@@ -37,6 +37,7 @@ For the shared logical input contract, start at [deploy/README.md](deploy/README
 
 - Setup / onboarding: [SETUP.md](SETUP.md)
 - Architecture diagram: [docs/architecture.drawio](docs/architecture.drawio)
+- Hardening roadmap: [docs/HARDENING.md](docs/HARDENING.md)
 - Auth sequence diagram: [docs/auth.html](docs/auth.html)
 - Deploy profile router: [deploy/README.md](deploy/README.md)
 - Image build and registry path: [deploy/IMAGE.md](deploy/IMAGE.md)
