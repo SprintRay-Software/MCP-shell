@@ -40,6 +40,7 @@ For the shared logical input contract, start at [deploy/README.md](deploy/README
 - Adapter authoring guide: [docs/ADAPTERS.md](docs/ADAPTERS.md)
 - Hardening roadmap: [docs/HARDENING.md](docs/HARDENING.md)
 - Auth sequence diagram: [docs/auth.html](docs/auth.html)
+- Hosted MCP client connection: [docs/CONNECT-CLIENT.md](docs/CONNECT-CLIENT.md)
 - Deploy profile router: [deploy/README.md](deploy/README.md)
 - Image build and registry path: [deploy/IMAGE.md](deploy/IMAGE.md)
 - Auth0 tenant setup: [deploy/AUTH0.md](deploy/AUTH0.md)
