@@ -77,6 +77,7 @@ terraform fmt
 terraform init -backend-config=backend.hcl
 terraform validate
 terraform plan
+../../scripts/preflight.sh
 terraform apply
 ```
 
