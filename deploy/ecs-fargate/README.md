@@ -94,6 +94,9 @@ curl -i https://<hostname>/mcp
 The unauthenticated MCP request should challenge or reject when `require_auth = true`. Then retry
 with a valid scoped bearer token and confirm the intended MCP call succeeds.
 
+For a deterministic re-verify gate, run `scripts/smoke.sh`; the Auth0 token mint and manual curl
+shapes remain documented in `deploy/AUTH0.md`.
+
 ## 8. Image override
 
 Set `image_ref` to a new digest and apply again. Do not deploy mutable tags; the variable validation
