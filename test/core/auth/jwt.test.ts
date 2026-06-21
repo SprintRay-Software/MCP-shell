@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose'
-import { beforeAll, describe, expect, test } from 'vitest'
+import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { mcpBearerChallenge } from '../../../src/core/auth/discovery.js'
 import {
   authMiddleware,
@@ -21,12 +21,13 @@ const settings = loadSettings({
 type GeneratedKeyPair = Awaited<ReturnType<typeof generateKeyPair>>
 
 let privateKey: GeneratedKeyPair['privateKey']
+let publicJwk: JWK
 let verifier: JwtVerifier
 
 beforeAll(async () => {
   const keyPair = await generateKeyPair('RS256')
   privateKey = keyPair.privateKey
-  const publicJwk = (await exportJWK(keyPair.publicKey)) as JWK
+  publicJwk = (await exportJWK(keyPair.publicKey)) as JWK
   publicJwk.kid = 'test-key'
   publicJwk.alg = 'RS256'
   publicJwk.use = 'sig'
@@ -51,6 +52,40 @@ describe('Auth0 JWT verifier', () => {
     expect(principal?.subject).toBe('auth0|subject')
     expect(principal?.clientId).toBe('client-app')
     expect(principal?.scopes.has('example:read')).toBe(true)
+  })
+
+  test('fetches JWKS through the default verifier path', async () => {
+    const jwksSettings = loadSettings({
+      MCP_SHELL_PUBLIC_BASE_URL: 'https://example.mcp.dev',
+      MCP_SHELL_AUTH_ISSUER: 'https://issuer.example.com/',
+      MCP_SHELL_AUTH_AUDIENCE: 'https://mcp-shell.local',
+      MCP_SHELL_JWKS_URL: 'https://issuer.example.com/.well-known/jwks.default-path.json',
+    })
+    const originalFetch = globalThis.fetch
+    const fetchMock = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
+      const url = input instanceof Request ? input.url : String(input)
+      expect(url).toBe(jwksSettings.jwksUrl)
+      return new Response(JSON.stringify({ keys: [publicJwk] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
+
+    globalThis.fetch = fetchMock as typeof fetch
+    try {
+      const token = await signToken({ permissions: ['example:read'] })
+      const authInfo = await verifyAuth0AccessToken(token, jwksSettings)
+      const principal = principalFromAuthInfo(authInfo)
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(authInfo.token).toBe(token)
+      expect(authInfo.clientId).toBe('client-app')
+      expect(authInfo.scopes).toEqual(['example:read'])
+      expect(authInfo.extra?.resource).toBe(jwksSettings.authAudience)
+      expect(principal?.subject).toBe('auth0|subject')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   test.each([

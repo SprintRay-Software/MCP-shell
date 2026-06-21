@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest'
 import { createCapabilityRegistry } from '../../../src/core/capabilityRegistry.js'
 import { installResourceHandler } from '../../../src/core/handlers/resourceHandler.js'
 import type { GovernedAdapter } from '../../../src/core/types.js'
+import { captureStdout } from '../../support/stdout.js'
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>
 type Handler = (request: unknown, extra: Extra) => Promise<unknown> | unknown
@@ -50,6 +51,45 @@ describe('resource handler', () => {
       text: 'item:7',
     })
     expect(reads).toEqual(['fixed:req-1', 'template:7:req-1'])
+  })
+
+  test('rethrows fixed resource errors after emitting error audit', async () => {
+    const adapter = exampleAdapter([])
+    const read = install({
+      ...adapter,
+      resources: [
+        {
+          ...adapter.resources[0]!,
+          read: () => {
+            throw new Error('resource boom')
+          },
+        },
+      ],
+    })
+
+    const { records } = await captureStdout(async () => {
+      await expect(
+        read(
+          { method: 'resources/read', params: { uri: 'mcp-shell://example/status' } },
+          extra(['example:resource:read']),
+        ),
+      ).rejects.toThrow('resource boom')
+    })
+
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      event: 'mcp_capability_access',
+      kind: 'resource',
+      capability: 'example_status',
+      decision: 'error',
+      subject: 'user-1',
+      clientId: 'client-1',
+      requestId: 'req-1',
+      requiredScopes: ['example:resource:read'],
+      error: 'resource boom',
+      latencyMs: expect.any(Number),
+    })
+    expect(records[0]).not.toHaveProperty('args')
   })
 
   test('throws invalid params for unknown resources', async () => {

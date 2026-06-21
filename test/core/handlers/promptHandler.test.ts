@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { createCapabilityRegistry } from '../../../src/core/capabilityRegistry.js'
 import { installPromptHandler } from '../../../src/core/handlers/promptHandler.js'
 import type { GovernedAdapter } from '../../../src/core/types.js'
+import { captureStdout } from '../../support/stdout.js'
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>
 type Handler = (request: unknown, extra: Extra) => Promise<unknown> | unknown
@@ -50,6 +51,48 @@ describe('prompt handler', () => {
       content: { type: 'text', text: 'Summarize ops' },
     })
     expect(gets).toEqual(['ops:req-1'])
+  })
+
+  test('rethrows prompt errors after emitting error audit', async () => {
+    const adapter = exampleAdapter([])
+    const get = install({
+      ...adapter,
+      prompts: [
+        {
+          ...adapter.prompts[0]!,
+          get: () => {
+            throw new Error('prompt boom')
+          },
+        },
+      ],
+    })
+
+    const { records } = await captureStdout(async () => {
+      await expect(
+        get(
+          {
+            method: 'prompts/get',
+            params: { name: 'example_summary', arguments: { topic: 'ops', token: 'secret' } },
+          },
+          extra(['example:prompt:read']),
+        ),
+      ).rejects.toThrow('prompt boom')
+    })
+
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      event: 'mcp_capability_access',
+      kind: 'prompt',
+      capability: 'example_summary',
+      decision: 'error',
+      subject: 'user-1',
+      clientId: 'client-1',
+      requestId: 'req-1',
+      requiredScopes: ['example:prompt:read'],
+      error: 'prompt boom',
+      args: { topic: 'ops', token: '[Redacted]' },
+      latencyMs: expect.any(Number),
+    })
   })
 
   test('throws invalid params for unknown prompts and invalid args', async () => {

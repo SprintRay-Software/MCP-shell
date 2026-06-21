@@ -81,6 +81,96 @@ describe('capability registry', () => {
     ).toThrow('invalid_adapter:capability_name:tool:other_ping')
   })
 
+  test('rejects invalid resource template URI templates', () => {
+    const adapter = exampleAdapter()
+
+    expect(() =>
+      validateAdapter(
+        exampleAdapter({
+          resourceTemplates: [
+            {
+              ...adapter.resourceTemplates![0]!,
+              uriTemplate: 'mcp-shell://example/items/{',
+            },
+          ],
+        }),
+      ),
+    ).toThrow('invalid_adapter:resource_template:example_item')
+  })
+
+  test('rejects duplicate declared scopes', () => {
+    expect(() =>
+      validateAdapter(
+        exampleAdapter({
+          declaredScopes: [
+            'example:tool:read',
+            'example:tool:read',
+            'example:resource:read',
+            'example:prompt:read',
+          ],
+        }),
+      ),
+    ).toThrow('invalid_adapter:duplicate_declared_scope:example:tool:read')
+  })
+
+  test.each([
+    [
+      'tool',
+      () => {
+        const adapter = exampleAdapter()
+        return exampleAdapter({
+          tools: [{ ...adapter.tools[0]!, handler: undefined as never }],
+        })
+      },
+      'invalid_adapter:missing_handler:tool:example_ping',
+    ],
+    [
+      'prompt',
+      () => {
+        const adapter = exampleAdapter()
+        return exampleAdapter({
+          prompts: [{ ...adapter.prompts[0]!, get: undefined as never }],
+        })
+      },
+      'invalid_adapter:missing_handler:prompt:example_summary',
+    ],
+    [
+      'resource',
+      () => {
+        const adapter = exampleAdapter()
+        return exampleAdapter({
+          resources: [{ ...adapter.resources[0]!, read: undefined as never }],
+        })
+      },
+      'invalid_adapter:missing_handler:resource:example_status',
+    ],
+    [
+      'resource template',
+      () => {
+        const adapter = exampleAdapter()
+        return exampleAdapter({
+          resourceTemplates: [{ ...adapter.resourceTemplates![0]!, read: undefined as never }],
+        })
+      },
+      'invalid_adapter:missing_handler:resourceTemplate:example_item',
+    ],
+  ])('rejects missing %s handlers', (_kind, makeAdapter, expected) => {
+    expect(() => validateAdapter(makeAdapter())).toThrow(expected)
+  })
+
+  test('rejects duplicate capability names across capability kinds', () => {
+    const adapter = exampleAdapter()
+
+    expect(() =>
+      validateAdapter(
+        exampleAdapter({
+          tools: [{ ...adapter.tools[0]!, name: 'example_shared' }],
+          prompts: [{ ...adapter.prompts[0]!, name: 'example_shared' }],
+        }),
+      ),
+    ).toThrow('invalid_adapter:duplicate_capability:example_shared')
+  })
+
   test('filters visible capabilities by principal scopes', () => {
     const registry = createCapabilityRegistry(exampleAdapter())
     const underScoped: GovernedPrincipal = {
