@@ -40,7 +40,9 @@ The canonical input contract is in `../README.md#uniform-input-contract`.
 | `aws_region` | `aws_region` | provider and awslogs region |
 
 Profile-only inputs include `create_vpc`, subnet IDs, `task_cpu`, `task_memory`,
-`log_retention_days`, `enable_cloudfront_waf`, `cloudfront_tls_cert`, and `tags`.
+`log_retention_days`, `enable_cloudfront_waf`, `cloudfront_tls_cert`,
+`waf_rate_limit_per_5m`, `enable_waf_anonymous_ip_list`,
+`enable_alb_deletion_protection`, `cloudfront_retain_on_delete`, and `tags`.
 
 ## 5. Resources created
 
@@ -48,6 +50,14 @@ Terraform creates security groups, an ALB, an ECS cluster, IAM roles, CloudWatch
 task definition, and one ECS service. With `create_vpc = true`, it also creates a starter VPC with
 public/private subnets and one NAT gateway. With `enable_cloudfront_waf = true`, it adds a
 CloudFront distribution and CLOUDFRONT-scope WAF ACL.
+
+### Hardening and edge
+
+When WAF is enabled, the ACL includes AWS managed rule groups and an IP rate limit.
+`enable_waf_anonymous_ip_list` opts into the AWS anonymous IP managed rule group.
+`enable_alb_deletion_protection` protects the ALB from accidental deletion, and
+`cloudfront_retain_on_delete` retains and disables CloudFront instead of deleting it during
+destroy. Both deletion-protection toggles default to `false` for starter teardown.
 
 ## 6. Apply
 

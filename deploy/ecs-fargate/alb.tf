@@ -6,6 +6,8 @@ resource "aws_lb" "this" {
   subnets            = local.selected_public_subnet_ids
   idle_timeout       = 3600
 
+  enable_deletion_protection = var.enable_alb_deletion_protection
+
   tags = {
     Name     = "${local.name_prefix}-alb"
     Hostname = var.hostname
