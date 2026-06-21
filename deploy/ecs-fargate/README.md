@@ -68,6 +68,9 @@ cp terraform.tfvars.example terraform.tfvars
 ```
 
 Fill `backend.hcl` from `../aws-bootstrap.md`, then fill `terraform.tfvars`.
+The tfvars examples are laid out as operator control panels; for dev/prod, pass
+`environments/common.auto.tfvars` before the selected environment file so the promoted digest
+stays shared.
 
 ```bash
 terraform fmt
