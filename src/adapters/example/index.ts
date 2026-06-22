@@ -1,8 +1,16 @@
 import { z } from 'zod'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { AnyPromptCapability, GovernedAdapter, ToolCapability } from '../../core/types.js'
 import { createExampleStore, type ExampleStore } from './store.js'
 
 const declaredScopes = ['example:read', 'example:admin'] as const
+export type ExampleFetchJson = (url: string, init?: RequestInit) => Promise<unknown>
+
+export interface ExampleAdapterDeps {
+  fetchJson?: ExampleFetchJson
+  env?: Record<string, string | undefined>
+}
+
 const pingInput = z.object({
   echo: z.string().optional(),
 })
@@ -14,6 +22,43 @@ const calculatorInput = z.object({
   left: z.number(),
   right: z.number(),
 })
+const echoStructuredInput = z.object({
+  text: z.string(),
+  uppercase: z.boolean().optional(),
+})
+const echoStructuredOutput = z.object({
+  original: z.string(),
+  transformed: z.string(),
+  length: z.number(),
+})
+const counterIncrementInput = z.object({
+  name: z.string().optional().default('default'),
+  by: z.number().optional().default(1),
+})
+const utcNowInput = z.object({})
+const secretWeatherInput = z.object({
+  city: z.string(),
+})
+const adminProbeInput = z.object({
+  action: z.literal('preview'),
+  token: z.string(),
+})
+
+async function defaultFetchJson(url: string, init?: RequestInit): Promise<unknown> {
+  const response = await fetch(url, { method: 'GET', ...init })
+  if (!response.ok) {
+    throw new Error(`example_fetch_failed:${response.status}`)
+  }
+
+  return response.json() as Promise<unknown>
+}
+
+function resolveDeps(deps: ExampleAdapterDeps): Required<ExampleAdapterDeps> {
+  return {
+    fetchJson: deps.fetchJson ?? defaultFetchJson,
+    env: deps.env ?? process.env,
+  }
+}
 
 const pingTool: ToolCapability<typeof pingInput> = {
   name: 'example_ping',
@@ -34,6 +79,35 @@ const pingTool: ToolCapability<typeof pingInput> = {
     requestId: ctx.requestId,
   }),
 }
+
+const echoStructuredTool: ToolCapability<typeof echoStructuredInput, typeof echoStructuredOutput> =
+  {
+    name: 'example_echo_structured',
+    title: 'Example Structured Echo',
+    description: 'Returns both text content and structured content.',
+    requiredScopes: { allOf: ['example:read'] },
+    inputSchema: echoStructuredInput,
+    outputSchema: echoStructuredOutput,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    handler: ({ text, uppercase }): CallToolResult => {
+      const transformed = uppercase ? text.toUpperCase() : text
+      const structuredContent = {
+        original: text,
+        transformed,
+        length: transformed.length,
+      }
+
+      return {
+        content: [{ type: 'text', text: transformed }],
+        structuredContent,
+      }
+    },
+  }
 
 const calculatorTool: ToolCapability<typeof calculatorInput> = {
   name: 'example_calculator',
@@ -63,6 +137,25 @@ const calculatorTool: ToolCapability<typeof calculatorInput> = {
 
     return { op, left, right, result }
   },
+}
+
+const adminProbeTool: ToolCapability<typeof adminProbeInput> = {
+  name: 'example_admin_probe',
+  title: 'Example Admin Probe',
+  description: 'Admin-scoped probe that intentionally omits token-like input from results.',
+  requiredScopes: { allOf: ['example:admin'] },
+  inputSchema: adminProbeInput,
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  handler: ({ action }, ctx) => ({
+    ok: true,
+    action,
+    subject: ctx.principal?.subject ?? null,
+  }),
 }
 
 const calculatorPrompt: AnyPromptCapability = {
@@ -122,7 +215,83 @@ function topicFromArgs(args: unknown): string | undefined {
   return typeof topic === 'string' ? topic : undefined
 }
 
-export function createExampleAdapter(store: ExampleStore = createExampleStore()): GovernedAdapter {
+export function createExampleAdapter(
+  store: ExampleStore = createExampleStore(),
+  deps: ExampleAdapterDeps = {},
+): GovernedAdapter {
+  const { fetchJson, env } = resolveDeps(deps)
+
+  const counterIncrementTool: ToolCapability<typeof counterIncrementInput> = {
+    name: 'example_counter_increment',
+    title: 'Example Counter Increment',
+    description: 'Increments a named in-memory counter.',
+    requiredScopes: { allOf: ['example:read'] },
+    inputSchema: counterIncrementInput,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    handler: ({ name, by }) => ({
+      name,
+      value: store.incrementCounter(name, by),
+    }),
+  }
+
+  const utcNowTool: ToolCapability<typeof utcNowInput> = {
+    name: 'example_utc_now',
+    title: 'Example UTC Now',
+    description: 'Returns a deterministic offline UTC value unless live HTTP is enabled.',
+    requiredScopes: { allOf: ['example:read'] },
+    inputSchema: utcNowInput,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    handler: async (_args, ctx) => {
+      if (env.EXAMPLE_LIVE_HTTP !== 'true') {
+        return { source: 'offline', utc: '1970-01-01T00:00:00.000Z' }
+      }
+
+      const body = (await fetchJson('https://worldtimeapi.org/api/timezone/Etc/UTC', {
+        signal: ctx.signal,
+      })) as { utc_datetime: string }
+      return { source: 'live', utc: body.utc_datetime }
+    },
+  }
+
+  const secretWeatherTool: ToolCapability<typeof secretWeatherInput> = {
+    name: 'example_secret_weather',
+    title: 'Example Secret Weather',
+    description: 'Uses an API key from the runtime environment when configured.',
+    requiredScopes: { allOf: ['example:read'] },
+    inputSchema: secretWeatherInput,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    handler: async ({ city }, ctx) => {
+      const apiKey = env.DEMO_API_KEY
+      if (!apiKey) {
+        return { configured: false, source: 'offline', city, weather: null }
+      }
+
+      const body = (await fetchJson(
+        `https://api.api-ninjas.com/v1/weather?city=${encodeURIComponent(city)}`,
+        {
+          headers: { 'X-Api-Key': apiKey },
+          signal: ctx.signal,
+        },
+      )) as { temp: number }
+      return { configured: true, source: 'live', city, tempC: body.temp }
+    },
+  }
+
   return {
     id: 'example',
     namespace: 'example',
@@ -130,7 +299,15 @@ export function createExampleAdapter(store: ExampleStore = createExampleStore())
     declaredScopes,
     instructions: 'Example governed adapter used to verify shell seams.',
     ready: () => store.ready(),
-    tools: [pingTool, calculatorTool],
+    tools: [
+      pingTool,
+      calculatorTool,
+      echoStructuredTool,
+      counterIncrementTool,
+      utcNowTool,
+      secretWeatherTool,
+      adminProbeTool,
+    ],
     resources: [
       {
         name: 'example_status',
@@ -202,6 +379,29 @@ export function createExampleAdapter(store: ExampleStore = createExampleStore())
             },
           ],
         }),
+      },
+      {
+        name: 'example_counter',
+        title: 'Example Counter',
+        uriTemplate: 'example://counters/{name}',
+        description: 'Reads a named in-memory counter.',
+        mimeType: 'application/json',
+        requiredScopes: { allOf: ['example:read'] },
+        read: (uri, variables) => {
+          const name = String(variables.name ?? '')
+          return {
+            contents: [
+              {
+                uri: uri.href,
+                mimeType: 'application/json',
+                text: JSON.stringify({
+                  name,
+                  value: store.counter(name),
+                }),
+              },
+            ],
+          }
+        },
       },
     ],
     prompts: [summaryPrompt, calculatorPrompt],

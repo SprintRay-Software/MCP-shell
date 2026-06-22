@@ -3,6 +3,7 @@ import type { CallToolResult, ListToolsResult } from '@modelcontextprotocol/sdk/
 import type { Hono } from 'hono'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { createExampleAdapter } from '../src/adapters/example/index.js'
 import { createApp } from '../src/app.js'
 import { mcpBearerChallenge } from '../src/core/auth/discovery.js'
 import type { AuthEnv } from '../src/core/auth/jwt.js'
@@ -153,6 +154,65 @@ describe('app composition root', () => {
       requiredScopes: [TOOL_SCOPE],
       error: 'missing_scope',
       args: { message: 'hi', token: '[Redacted]', authorization: '[Redacted]' },
+      latencyMs: expect.any(Number),
+    })
+  })
+
+  test('read-only example token cannot see or call admin probe and denial redacts token', async () => {
+    const settings = settingsFixture()
+    const auth = await authFixture(settings)
+    const app = createApp(settings, {
+      adapter: createExampleAdapter(),
+      verifier: auth.verifier,
+    })
+    const readToken = await auth.sign(['example:read'])
+    const headers = {
+      authorization: `Bearer ${readToken}`,
+      'x-request-id': 'example-deny-req',
+    }
+
+    const listed = await mcpJsonRpc<ListToolsResult>(app, { id: 1, method: 'tools/list' }, headers)
+    expect(listed.message.result?.tools.map((tool) => tool.name)).not.toContain(
+      'example_admin_probe',
+    )
+
+    const {
+      result: { deny },
+      records,
+    } = await captureStdout(async () => {
+      const deny = await mcpJsonRpc<CallToolResult>(
+        app,
+        {
+          id: 2,
+          method: 'tools/call',
+          params: {
+            name: 'example_admin_probe',
+            arguments: { action: 'preview', token: 'secret-token' },
+          },
+        },
+        headers,
+      )
+      return { deny }
+    })
+
+    expect(deny.res.status).toBe(200)
+    expect(deny.message.result?.isError).toBe(true)
+    expect(deny.message.result?.content[0]).toMatchObject({
+      type: 'text',
+      text: 'forbidden: Forbidden',
+    })
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      event: 'mcp_capability_access',
+      kind: 'tool',
+      capability: 'example_admin_probe',
+      decision: 'deny',
+      subject: 'auth0|subject',
+      clientId: 'client-app',
+      requestId: 'example-deny-req',
+      requiredScopes: ['example:admin'],
+      error: 'missing_scope',
+      args: { action: 'preview', token: '[Redacted]' },
       latencyMs: expect.any(Number),
     })
   })

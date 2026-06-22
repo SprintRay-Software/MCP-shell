@@ -18,6 +18,7 @@ This is a code change that requires a rebuild, not an environment switch. `src/s
 `createApp()` still keeps the bundled example adapter as its default for tests and in-process harnesses.
 
 The bundled example adapter is blocked outside `environment=local` unless `MCP_SHELL_ALLOW_EXAMPLE_ADAPTER=true` is set. That flag is for deliberate demos, not production.
+It also demonstrates structured output (`example_echo_structured`), stateful store read-back (`example_counter_increment` and `example_counter`), external HTTP with an offline default (`example_utc_now`), a `runtime_secrets`-backed tool (`example_secret_weather`), and scope denial (`example_admin_probe`).
 
 ## Complete adapter example
 Copy this into `src/adapters/acme/index.ts`, then wire it from `src/adapter.ts`.
