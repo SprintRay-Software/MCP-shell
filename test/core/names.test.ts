@@ -33,12 +33,15 @@ describe('name ownership helpers', () => {
   })
 
   test('rejects unowned capability names and scopes', () => {
-    expect(() => assertNamespaceOwnedCapabilityName('ping', 'example', 'tool')).toThrow(
-      'invalid_adapter:capability_name:tool:ping',
+    const capabilityError = errorMessage(() =>
+      assertNamespaceOwnedCapabilityName('ping', 'example', 'tool'),
     )
-    expect(() => assertNamespaceOwnedScope('other:read', adapter)).toThrow(
-      'invalid_adapter:scope_prefix:other:read',
-    )
+    const scopeError = errorMessage(() => assertNamespaceOwnedScope('other:read', adapter))
+
+    expect(capabilityError).toMatch(/invalid_adapter:capability_name:tool:ping/)
+    expect(capabilityError).toContain('(expected prefix "example_")')
+    expect(scopeError).toMatch(/invalid_adapter:scope_prefix:other:read/)
+    expect(scopeError).toContain('(expected prefix "example:")')
   })
 
   test('honors custom scope prefixes', () => {
@@ -50,3 +53,12 @@ describe('name ownership helpers', () => {
     ).not.toThrow()
   })
 })
+
+function errorMessage(fn: () => void): string {
+  try {
+    fn()
+  } catch (error) {
+    return (error as Error).message
+  }
+  throw new Error('expected_error')
+}

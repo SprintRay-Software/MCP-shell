@@ -123,6 +123,13 @@ function resourceMap(adapter: GovernedAdapter): ReadonlyMap<string, ResourceCapa
   for (const resource of adapter.resources) {
     assertBaseCapability(adapter, resource, 'resource')
     assertHandler(resource.read, 'resource', resource.name)
+    try {
+      new URL(resource.uri)
+    } catch (error) {
+      throw new Error(`invalid_adapter:resource_uri:${resource.name}:${resource.uri}`, {
+        cause: error,
+      })
+    }
     if (map.has(resource.uri)) {
       throw new Error(`invalid_adapter:duplicate_resource_uri:${resource.uri}`)
     }

@@ -302,6 +302,9 @@ expect_json_rpc_list() {
     resources/list)
       expected_csv="${EXPECTED_RESOURCES:-}"
       ;;
+    resources/templates/list)
+      expected_csv="${EXPECTED_RESOURCE_TEMPLATES:-}"
+      ;;
     prompts/list)
       expected_csv="${EXPECTED_PROMPTS:-}"
       ;;

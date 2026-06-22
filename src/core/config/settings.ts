@@ -21,6 +21,7 @@ export interface Settings {
   jwksUrl: string
   auth0OpenidConfigurationUrl: string
   requireAuth: boolean
+  allowExampleAdapter: boolean
   strictAcceptHeader: boolean
   bindHost: string
   port: number
@@ -63,6 +64,7 @@ export function loadSettings(env: EnvSource): Settings {
       optionalString(env, 'MCP_SHELL_AUTH0_OPENID_CONFIGURATION_URL') ??
       `${authIssuer}.well-known/openid-configuration`,
     requireAuth,
+    allowExampleAdapter: bool(env, 'MCP_SHELL_ALLOW_EXAMPLE_ADAPTER', false),
     strictAcceptHeader: bool(env, 'MCP_SHELL_STRICT_ACCEPT_HEADER', false),
     bindHost: optionalString(env, 'MCP_SHELL_BIND_HOST', env.HOST ?? '0.0.0.0') ?? '0.0.0.0',
     port:

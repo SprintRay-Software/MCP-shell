@@ -33,6 +33,7 @@ export {
 export { launchedScopes, scopesFromRequirement } from './manifest.js'
 export type { GovernedMcpRuntime } from './runtime.js'
 export { createGovernedMcpRuntime } from './runtime.js'
+export { assertServableAdapter } from './guard.js'
 export type { EnvSource } from './config/env.js'
 export { bool, int, optionalString, requiredString } from './config/env.js'
 export type { Settings } from './config/settings.js'
