@@ -25,20 +25,10 @@ Deploys, host reboots, and container restarts briefly drop in-memory MCP session
 
 ## 4. Native input mapping
 
-The canonical input contract is in `../README.md`. This profile uses the same logical names:
-
-| Input | Compose or host use |
-|---|---|
-| `image_ref` | Container image for the `mcp-shell` service |
-| `service_name` | Passed to the app container as `MCP_SHELL_SERVICE_NAME` |
-| `hostname` | Hostname to put in `Caddyfile.example` and DNS |
-| `tls_cert` | `caddy-managed`; Caddy owns the certificate on the host |
-| `auth0_issuer` | Passed to the app container as `MCP_SHELL_AUTH_ISSUER` |
-| `auth0_audience` | Passed to the app container as `MCP_SHELL_AUTH_AUDIENCE` |
-| `auth0_jwks_url` | Passed to the app container as `MCP_SHELL_JWKS_URL` |
-| `public_base_url` | Passed to the app container as `MCP_SHELL_PUBLIC_BASE_URL` |
-| `require_auth` | Passed to the app container as `MCP_SHELL_REQUIRE_AUTH` |
-| `aws_region` | Present for contract consistency; unused by compose |
+The canonical input contract is in `../README.md#uniform-input-contract`. This profile reads those
+logical names from the Compose `.env` file. `image_ref` becomes the service image, `hostname` is used
+for DNS and the host Caddyfile, `tls_cert` is `caddy-managed`, and `aws_region` is present for
+contract consistency but unused by Compose.
 
 ## 5. Artifacts created
 

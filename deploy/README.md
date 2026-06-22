@@ -49,6 +49,7 @@ must avoid two live instances at once or explicitly accept short single-instance
 - Image distribution and BYO image path: `deploy/IMAGE.md`.
 - Environment model: dev/prod is optional, profile-native, and documented in `deploy/ENVIRONMENTS.md`.
 - AWS account bootstrap for state, locking, and optional OIDC: `deploy/aws-bootstrap.md`.
+- IAM permission examples for AWS deploy roles: `deploy/IAM-POLICIES.md`.
 - Lambda roadmap stub: `deploy/lambda/README.md`.
 
 ## Required profile README shape

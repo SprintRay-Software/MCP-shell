@@ -20,7 +20,7 @@ env:
 
 jobs:
   apply-dev:
-    if: ${{ github.event_name == 'push' && vars.TF_PLAN_ENABLED == 'true' }}
+    if: ${{ github.event_name == 'push' && vars.DEV_APPLY_ENABLED == 'true' }}
     name: apply dev
     runs-on: ubuntu-latest
     environment: dev
@@ -53,7 +53,7 @@ jobs:
         run: bash .github/scripts/tf.sh zero-diff "$TF_ENV"
 
   apply-prod:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.TF_PLAN_ENABLED == 'true' && vars.TF_PROD_ENABLED == 'true' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.TF_PROD_ENABLED == 'true' }}
     name: apply prod
     runs-on: ubuntu-latest
     environment: prod

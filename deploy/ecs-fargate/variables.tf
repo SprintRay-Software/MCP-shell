@@ -25,6 +25,12 @@ variable "hostname" {
   type        = string
 }
 
+variable "origin_hostname" {
+  description = "Optional DNS name for the CloudFront HTTPS origin. When set, point this name at the ALB and cover it with tls_cert so CloudFront origin TLS verification succeeds."
+  type        = string
+  default     = null
+}
+
 variable "tls_cert" {
   description = "Regional ACM certificate ARN for the ALB HTTPS listener."
   type        = string

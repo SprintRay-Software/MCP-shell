@@ -22,19 +22,10 @@ Read the shared caveat in `../README.md#single-node-caveat`. The chart enforces
 
 ## 4. Native input mapping
 
-The canonical input table lives in `../README.md#uniform-input-contract`.
-
-| Logical input | Helm value | Runtime mapping |
-|---|---|---|
-| `image_ref` | `.Values.image_ref` | container image |
-| `service_name` | `.Values.service_name` | `MCP_SHELL_SERVICE_NAME` |
-| `hostname` | `.Values.hostname` | ingress host |
-| `tls_cert` | `.Values.tls_cert` | ALB certificate ARN or TLS secret name |
-| `auth0_issuer` | `.Values.auth0_issuer` | `MCP_SHELL_AUTH_ISSUER` |
-| `auth0_audience` | `.Values.auth0_audience` | `MCP_SHELL_AUTH_AUDIENCE` |
-| `auth0_jwks_url` | `.Values.auth0_jwks_url` | `MCP_SHELL_JWKS_URL` |
-| `public_base_url` | `.Values.public_base_url` | `MCP_SHELL_PUBLIC_BASE_URL` |
-| `require_auth` | `.Values.require_auth` | `MCP_SHELL_REQUIRE_AUTH` |
+The canonical input contract lives in `../README.md#uniform-input-contract`. This profile uses the
+same logical names as Helm values under `.Values`. `image_ref` becomes the container image,
+`hostname` becomes the ingress host, and `tls_cert` is either an ALB certificate ARN or a Kubernetes
+TLS secret name.
 
 ## 5. Artifacts created
 

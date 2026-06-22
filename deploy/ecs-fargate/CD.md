@@ -24,7 +24,7 @@ configuration.
 
 Create the S3 state bucket, DynamoDB lock table, and GitHub OIDC provider before enabling the
 workflows. Follow [../aws-bootstrap.md](../aws-bootstrap.md), using distinct state keys per
-environment:
+environment. With the bootstrap script, pass `--env dev` or `--env prod` to print these keys:
 
 ```hcl
 key = "mcp-shell/ecs-fargate/dev/terraform.tfstate"
@@ -43,14 +43,17 @@ repo:<org>/<repo>:environment:dev
 repo:<org>/<repo>:environment:prod
 ```
 
-Scope each role to the selected AWS account, backend state, and ECS Fargate resources.
+Scope each role to the selected AWS account, backend state, and ECS Fargate resources. Permission
+policy examples live in [../IAM-POLICIES.md](../IAM-POLICIES.md).
 
 ## 5. Set repo variables
 
 Set `TF_PLAN_ENABLED=false` first, then flip it to `true` after the first dry run is ready.
+Keep `DEV_APPLY_ENABLED=false` until merge-to-main dev applies are intentionally enabled.
 
 ```text
 TF_PLAN_ENABLED=false
+DEV_APPLY_ENABLED=false
 TF_PROD_ENABLED=false
 
 DEV_PLAN_ROLE_ARN=<dev-plan-role-arn>
@@ -68,6 +71,9 @@ PROD_TF_BACKEND_REGION=us-west-2
 PROD_TF_BACKEND_DYNAMODB_TABLE=<prod-lock-table>
 ```
 
+`<ENV>_TF_BACKEND_REGION` is also the AWS credentials region used by the workflow. Keep the
+environment's `aws_region` tfvar aligned unless the profile documents a specific exception.
+
 ## 6. Create GitHub Environments
 
 Create a `dev` environment for merge-to-main applies. Create `prod` only when production promotion is
@@ -81,14 +87,8 @@ Set the promoted digest once in `deploy/ecs-fargate/environments/common.auto.tfv
 image_ref = "123456789012.dkr.ecr.us-west-2.amazonaws.com/mcp-shell@sha256:<digest>"
 ```
 
-Then fill `dev.tfvars` and, if production is enabled, `prod.tfvars`. Keep the §4 logical inputs
-verbatim: `image_ref`, `service_name`, `hostname`, `tls_cert`, `auth0_issuer`, `auth0_audience`,
-`auth0_jwks_url`, `public_base_url`, `require_auth`, and `aws_region`.
-
-The Terraform root maps those logical names to the real app envs: `service_name` to
-`MCP_SHELL_SERVICE_NAME`, `auth0_issuer` to `MCP_SHELL_AUTH_ISSUER`, `auth0_audience` to
-`MCP_SHELL_AUTH_AUDIENCE`, `auth0_jwks_url` to `MCP_SHELL_JWKS_URL`, `public_base_url` to
-`MCP_SHELL_PUBLIC_BASE_URL`, and `require_auth` to `MCP_SHELL_REQUIRE_AUTH`.
+Then fill `dev.tfvars` and, if production is enabled, `prod.tfvars`. Keep the logical inputs from
+[../README.md#uniform-input-contract](../README.md#uniform-input-contract) verbatim.
 
 ## 8. Pull request flow
 
@@ -96,10 +96,14 @@ When `TF_PLAN_ENABLED=true`, pull requests run Terraform plan for `dev`. If `TF_
 the same PR also plans `prod`. Exit code 2 means Terraform found a diff and does not fail the PR;
 exit code 1 fails. The workflow writes the plan to both the PR and the job summary.
 
+The AWS-credentialed plan job runs only for same-repository PRs; fork PRs do not receive AWS
+credentials.
+
 ## 9. Dev apply flow
 
-Merging to `main` applies `dev` with the dev apply role and the `dev` GitHub Environment. After
-apply, the workflow runs a second plan and fails unless the result is zero-diff.
+When `DEV_APPLY_ENABLED=true`, merging to `main` applies `dev` with the dev apply role and the `dev`
+GitHub Environment. After apply, the workflow runs a second plan and fails unless the result is
+zero-diff. Leave `TF_PLAN_ENABLED` for PR plans; do not use it as the dev apply switch.
 
 ## 10. Prod promotion flow
 
@@ -109,7 +113,8 @@ prod apply role. Prod consumes the same `common.auto.tfvars` image digest that d
 
 ## 11. Disable or troubleshoot
 
-Set `TF_PLAN_ENABLED=false` to make both workflows inert. Set `TF_PROD_ENABLED=false` to keep prod
-out of the matrix and disable manual prod apply. If OIDC fails, inspect the role trust subject first;
-if Terraform init fails, compare the rendered backend variables to the expected state bucket, key,
-region, and lock table.
+Set `TF_PLAN_ENABLED=false` to disable PR plans. Set `DEV_APPLY_ENABLED=false` to disable
+merge-to-main dev applies. Set `TF_PROD_ENABLED=false` to keep prod out of the plan matrix and
+disable manual prod apply. If OIDC fails, inspect the role trust subject first; if Terraform init
+fails, compare the rendered backend variables to the expected state bucket, key, region, and lock
+table.

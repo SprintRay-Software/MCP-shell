@@ -13,7 +13,7 @@ Options:
 
 Environment:
   MCP_SHELL_TFVARS  Same as --tfvars.
-  AWS_REGION        Required AWS region for ACM certificate lookup.
+  AWS_REGION        AWS region for ACM certificate lookup. Defaults to aws_region in the tfvars file.
 USAGE
 }
 
@@ -83,10 +83,6 @@ else
   add_error "AWS session is not active. Run 'aws sso login' and retry."
 fi
 
-if [[ -z "${AWS_REGION:-}" ]]; then
-  add_error "AWS_REGION is not set."
-fi
-
 image_ref=""
 hostname=""
 tls_cert=""
@@ -94,6 +90,7 @@ auth0_issuer=""
 auth0_audience=""
 auth0_jwks_url=""
 public_base_url=""
+aws_region="${AWS_REGION:-}"
 tls_cert_valid=false
 
 if [[ ! -f "$tfvars_file" ]]; then
@@ -106,6 +103,10 @@ else
   load_required_tfvar auth0_audience auth0_audience
   load_required_tfvar auth0_jwks_url auth0_jwks_url
   load_required_tfvar public_base_url public_base_url
+
+  if [[ -z "$aws_region" ]]; then
+    aws_region="$(tfvar_value aws_region || true)"
+  fi
 
   if [[ -n "$image_ref" && "$image_ref" != *@sha256:* ]]; then
     add_error "image_ref must include @sha256:."
@@ -149,13 +150,17 @@ else
   fi
 fi
 
-if [[ "$tls_cert_valid" == "true" && "$aws_ready" == "true" && -n "${AWS_REGION:-}" ]]; then
-  if cert_status="$(aws --region "$AWS_REGION" acm describe-certificate --certificate-arn "$tls_cert" --query 'Certificate.Status' --output text 2>/dev/null)"; then
+if [[ -z "$aws_region" ]]; then
+  add_error "AWS_REGION is not set and aws_region is missing from ${tfvars_file}."
+fi
+
+if [[ "$tls_cert_valid" == "true" && "$aws_ready" == "true" && -n "$aws_region" ]]; then
+  if cert_status="$(aws --region "$aws_region" acm describe-certificate --certificate-arn "$tls_cert" --query 'Certificate.Status' --output text 2>/dev/null)"; then
     if [[ "$cert_status" != "ISSUED" ]]; then
       add_error "tls_cert ACM certificate status is ${cert_status}; expected ISSUED."
     fi
   else
-    add_error "tls_cert could not be described in ACM in AWS_REGION=${AWS_REGION}."
+    add_error "tls_cert could not be described in ACM in AWS_REGION=${aws_region}."
   fi
 fi
 

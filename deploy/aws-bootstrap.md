@@ -7,7 +7,8 @@ outputs; they do not create their own state bucket, lock table, or OIDC provider
 ## Scripted bootstrap
 
 After `aws sso login`, run `scripts/bootstrap-aws.sh > deploy/ecs-fargate/backend.hcl` from the repo
-root to create missing backend resources and write an ECS backend file. The manual sections below
+root to create missing backend resources and write a single-env ECS backend file. For dev/prod
+overlays, pass `--env dev`, `--env prod`, or an explicit `--state-key`. The manual sections below
 remain the resource contract.
 
 ## Required backend resources
@@ -42,7 +43,9 @@ encrypt        = true
 ```
 
 Use a distinct `key` per profile and environment. The `aws_region` logical input should match the
-backend and provider region unless the profile documents a specific exception.
+backend and provider region unless the profile documents a specific exception. In the GitHub Actions
+templates, `<ENV>_TF_BACKEND_REGION` is used for both Terraform backend access and AWS credential
+configuration.
 
 For ECS Fargate dev/prod overlays, use one state key per environment:
 
@@ -84,6 +87,9 @@ separate roles per environment:
 
 Create dev roles first. Create prod roles only when `TF_PROD_ENABLED=true` and a protected `prod`
 GitHub Environment exists.
+
+Permission policy examples for manual deploys, plan roles, and apply roles are in
+[IAM-POLICIES.md](./IAM-POLICIES.md).
 
 Example PLAN role trust policy shape:
 
@@ -150,9 +156,9 @@ Set repo variables with placeholders from the consumer account:
 
 ```text
 TF_PLAN_ENABLED=false
+DEV_APPLY_ENABLED=false
 TF_PROD_ENABLED=false
 
-DEV_AWS_REGION=<aws-region>
 DEV_PLAN_ROLE_ARN=<dev-plan-role-arn>
 DEV_APPLY_ROLE_ARN=<dev-apply-role-arn>
 DEV_TF_BACKEND_BUCKET=<dev-or-shared-state-bucket>
@@ -160,7 +166,6 @@ DEV_TF_BACKEND_REGION=<aws-region>
 DEV_TF_BACKEND_DYNAMODB_TABLE=<lock-table-name>
 DEV_TF_BACKEND_KEY=mcp-shell/ecs-fargate/dev/terraform.tfstate
 
-PROD_AWS_REGION=<aws-region>
 PROD_PLAN_ROLE_ARN=<prod-plan-role-arn>
 PROD_APPLY_ROLE_ARN=<prod-apply-role-arn>
 PROD_TF_BACKEND_BUCKET=<prod-or-shared-state-bucket>
