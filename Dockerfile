@@ -1,13 +1,22 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim AS deps
+ARG NODE_VERSION=22
+
+# Pin npm to package.json#packageManager so the image builds with the same npm
+# that generated the lockfile (and that CI uses). Inherited by every npm stage.
+FROM node:${NODE_VERSION}-bookworm-slim AS node-base
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json .npmrc ./
+RUN NPM_VERSION="$(node -p "const pm=require('./package.json').packageManager||''; const m=/^npm@(.+)$/.exec(pm); if(!m){throw new Error('packageManager must be npm@<version>')}; m[1]")" \
+    && npm install -g "npm@${NPM_VERSION}" \
+    && test "$(npm --version)" = "${NPM_VERSION}"
+
+FROM node-base AS deps
+COPY package-lock.json ./
 RUN npm ci
 
-FROM node:22-bookworm-slim AS build
-WORKDIR /app
+FROM node-base AS build
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json package-lock.json tsconfig.json ./
+COPY package-lock.json tsconfig.json ./
 COPY src ./src
 RUN npm run build
 RUN npm prune --omit=dev
