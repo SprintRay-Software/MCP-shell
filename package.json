@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:local": "MCP_SHELL_REQUIRE_AUTH=false tsx watch src/server.ts",
+    "serve:local": "MCP_SHELL_REQUIRE_AUTH=false node --import tsx src/server.ts",
     "start": "node dist/src/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

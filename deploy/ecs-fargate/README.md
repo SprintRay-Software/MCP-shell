@@ -40,7 +40,8 @@ The canonical input contract is in `../README.md#uniform-input-contract`.
 | `aws_region` | `aws_region` | provider and awslogs region |
 
 Profile-only inputs include `create_vpc`, subnet IDs, `task_cpu`, `task_memory`,
-`log_retention_days`, `enable_cloudfront_waf`, `cloudfront_tls_cert`,
+`log_retention_days`, `runtime_secrets`, `runtime_secrets_kms_key_arn`,
+`enable_cloudfront_waf`, `cloudfront_tls_cert`,
 `waf_rate_limit_per_5m`, `enable_waf_anonymous_ip_list`,
 `enable_alb_deletion_protection`, `cloudfront_retain_on_delete`, and `tags`.
 
@@ -59,7 +60,35 @@ When WAF is enabled, the ACL includes AWS managed rule groups and an IP rate lim
 `cloudfront_retain_on_delete` retains and disables CloudFront instead of deleting it during
 destroy. Both deletion-protection toggles default to `false` for starter teardown.
 
-## 6. Apply
+## 6. Runtime secrets
+
+Leave `runtime_secrets = {}` for the example adapter. Real adapters should store API keys, database
+credentials, and similar values in AWS Secrets Manager per environment, then inject them into the
+container as ECS secrets.
+
+Create the secret outside Terraform and do not commit the value:
+
+```bash
+aws secretsmanager create-secret \
+  --name mcp-shell/prod/adapter-api-key \
+  --secret-string '<real value entered by the operator>'
+```
+
+Reference the returned ARN by the environment variable name the adapter expects:
+
+```hcl
+runtime_secrets = {
+  ADAPTER_API_KEY = "arn:aws:secretsmanager:us-west-2:123456789012:secret:mcp-shell/prod/adapter-api-key-AbCdEf"
+}
+```
+
+At task launch, ECS fetches the secret with the execution role and exposes it to the adapter as
+`process.env.ADAPTER_API_KEY`. If those secrets use a customer-managed KMS key, set
+`runtime_secrets_kms_key_arn` to that key ARN so the execution role can decrypt them. SSM Parameter
+Store users can extend the same `secrets.valueFrom` pattern with `ssm:GetParameters` on the
+execution role.
+
+## 7. Apply
 
 ```bash
 cd deploy/ecs-fargate
@@ -84,7 +113,7 @@ terraform apply
 Point DNS for `hostname` to `dns_target_hostname`: the ALB DNS name by default, or the CloudFront
 domain when the optional toggle is enabled.
 
-## 7. Verification
+## 8. Verification
 
 ```bash
 curl -fsS https://<hostname>/health
@@ -98,12 +127,12 @@ with a valid scoped bearer token and confirm the intended MCP call succeeds.
 For a deterministic re-verify gate, run `scripts/smoke.sh`; the Auth0 token mint and manual curl
 shapes remain documented in `deploy/AUTH0.md`.
 
-## 8. Image override
+## 9. Image override
 
 Set `image_ref` to a new digest and apply again. Do not deploy mutable tags; the variable validation
 requires `@sha256:`.
 
-## 9. Teardown
+## 10. Teardown
 
 Remove the DNS record first, then run:
 
@@ -114,18 +143,18 @@ terraform destroy
 Do not destroy the shared bootstrap bucket or lock table until all state using it has been removed
 or archived.
 
-## 10. Cost note
+## 11. Cost note
 
 Baseline cost is one always-on Fargate task, ALB hours/LCUs, CloudWatch logs, and NAT if
 `create_vpc = true`. CloudFront and WAF add their own request, transfer, ACL, and rule charges.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 - Target health failing: check `/ready`, task logs, subnet routing, and task SG ingress from ALB.
 - Auth failing: confirm `auth0_issuer`, `auth0_audience`, and `auth0_jwks_url`.
 - Long MCP streams ending early: confirm ALB `idle_timeout` remains `3600`.
 - CloudFront TLS errors: `cloudfront_tls_cert` must be an ACM ARN from `us-east-1`.
 
-## 12. Continuous deployment
+## 13. Continuous deployment
 
 For downstream plan-on-PR and apply-on-merge templates, see [CD.md](./CD.md).

@@ -40,6 +40,14 @@ task_cpu           = 512
 task_memory        = 1024
 log_retention_days = 30
 
+# Optional adapter secrets. Values live in AWS Secrets Manager, not in Terraform or Git.
+# runtime_secrets = {
+#   ADAPTER_API_KEY = "arn:aws:secretsmanager:us-west-2:123456789012:secret:mcp-shell/prod/adapter-api-key-AbCdEf"
+# }
+#
+# Set only when runtime_secrets are encrypted with a customer-managed KMS key.
+# runtime_secrets_kms_key_arn = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000000"
+
 # 6. Hardening
 # See docs/HARDENING.md before enabling these. Defaults keep starter teardown easy.
 # Adds optional CloudFront and WAF in front of the ALB; default false keeps edge off.

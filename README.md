@@ -11,6 +11,17 @@ The adapter swap point is `src/adapter.ts`; `src/core/types.ts` defines the cont
 Consumers clone this source repo, provide or select an adapter, build an image, and deploy that image in their own account.
 Deployment profiles consume only the built image digest and profile inputs.
 
+## Run it locally (30 seconds)
+
+```bash
+npm ci
+npm run dev:local
+curl -fsS localhost:8000/health && curl -fsS localhost:8000/ready
+npm run verify:adapter   # proves scoped MCP calls (example + a custom demo adapter) without Auth0
+```
+
+With auth off, scoped capabilities are hidden until a token is presented — use `verify:adapter` (a local signed-token harness) to exercise tools/resources/prompts. `/health` and `/ready` are the bare liveness signal.
+
 ## Stand it up in your own account
 
 Full step-by-step: [SETUP.md](SETUP.md).
@@ -52,7 +63,9 @@ For the shared logical input contract, start at [deploy/README.md](deploy/README
 
 | Command | Script |
 |---|---|
-| `npm run dev` | `tsx watch src/server.ts` |
+| `npm run dev:local` | `MCP_SHELL_REQUIRE_AUTH=false tsx watch src/server.ts` |
+| `npm run serve:local` | `MCP_SHELL_REQUIRE_AUTH=false node --import tsx src/server.ts` |
+| `npm run dev` | `tsx watch src/server.ts`; requires Auth0 env, or use `npm run dev:local` |
 | `npm run build` | `tsc -p tsconfig.json` |
 | `npm run verify:adapter` | `node --import tsx scripts/smoke-localverify.mjs` |
 | `npm test` | `vitest run` |
