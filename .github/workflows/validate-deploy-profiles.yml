@@ -15,8 +15,8 @@ jobs:
   ecs-fargate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.14.9
       - name: fmt
@@ -29,8 +29,8 @@ jobs:
   k8s:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - name: lint
         run: helm lint deploy/k8s
       - name: template renders (eks-alb example)
@@ -52,7 +52,7 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: compose config (default + dev + prod env files)
         run: |
           for envfile in \
