@@ -12,6 +12,7 @@
     "start": "node dist/src/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify:adapter": "node --import tsx scripts/smoke-localverify.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",

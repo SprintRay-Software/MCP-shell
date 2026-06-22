@@ -30,8 +30,9 @@ export function assertNamespaceOwnedCapabilityName(
   namespace: string,
   kind: CapabilityKind,
 ): void {
-  if (!CAPABILITY_PATTERN.test(name) || !name.startsWith(capabilityNamePrefix(namespace))) {
-    throw new Error(`invalid_adapter:capability_name:${kind}:${name}`)
+  const prefix = capabilityNamePrefix(namespace)
+  if (!CAPABILITY_PATTERN.test(name) || !name.startsWith(prefix)) {
+    throw new Error(`invalid_adapter:capability_name:${kind}:${name} (expected prefix "${prefix}")`)
   }
 }
 
@@ -39,6 +40,6 @@ export function assertNamespaceOwnedScope(scope: string, adapter: GovernedAdapte
   const prefix = adapter.scopePrefix ?? defaultScopePrefix(adapter.namespace)
 
   if (!scope.startsWith(prefix)) {
-    throw new Error(`invalid_adapter:scope_prefix:${scope}`)
+    throw new Error(`invalid_adapter:scope_prefix:${scope} (expected prefix "${prefix}")`)
   }
 }

@@ -2,12 +2,12 @@
 
 A reusable governed MCP server shell: you supply one `GovernedAdapter`; the shell adds Streamable-HTTP transport, Auth0/JWT auth, scope-gated capability visibility, and audit logging.
 
-The adapter seam is `src/core/types.ts`; `src/adapters/example` is the worked example.
+The adapter swap point is `src/adapter.ts`; `src/core/types.ts` defines the contract, and `src/adapters/example` is the worked example.
 
 ## What this is
 
 `src/core/` is the reusable shell that owns transport, auth, capability filtering, and audit flow.
-`src/adapters/` is the plug-in seam where a concrete adapter declares scopes and capabilities.
+`src/adapters/` is where concrete adapters declare scopes and capabilities; `src/adapter.ts` selects the one that ships.
 Consumers clone this source repo, provide or select an adapter, build an image, and deploy that image in their own account.
 Deployment profiles consume only the built image digest and profile inputs.
 
@@ -54,6 +54,7 @@ For the shared logical input contract, start at [deploy/README.md](deploy/README
 |---|---|
 | `npm run dev` | `tsx watch src/server.ts` |
 | `npm run build` | `tsc -p tsconfig.json` |
+| `npm run verify:adapter` | `node --import tsx scripts/smoke-localverify.mjs` |
 | `npm test` | `vitest run` |
 | `npm run lint` | `eslint .` |
 | `npm run format` | `prettier --write package.json tsconfig.json "*.{js,ts}" "src/**/*.ts" "test/**/*.ts"` |

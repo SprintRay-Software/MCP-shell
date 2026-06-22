@@ -68,7 +68,7 @@ describe('capability registry', () => {
           declaredScopes: ['example:tool:read', 'other:read'],
         }),
       ),
-    ).toThrow('invalid_adapter:scope_prefix:other:read')
+    ).toThrow(/invalid_adapter:scope_prefix:other:read/)
   })
 
   test('rejects non-owned capability names', () => {
@@ -78,7 +78,19 @@ describe('capability registry', () => {
           tools: [{ ...exampleAdapter().tools[0]!, name: 'other_ping' }],
         }),
       ),
-    ).toThrow('invalid_adapter:capability_name:tool:other_ping')
+    ).toThrow(/invalid_adapter:capability_name:tool:other_ping/)
+  })
+
+  test('rejects invalid fixed resource URIs', () => {
+    const adapter = exampleAdapter()
+
+    expect(() =>
+      validateAdapter(
+        exampleAdapter({
+          resources: [{ ...adapter.resources[0]!, uri: 'not a url' }],
+        }),
+      ),
+    ).toThrow('invalid_adapter:resource_uri:example_status:not a url')
   })
 
   test('rejects invalid resource template URI templates', () => {

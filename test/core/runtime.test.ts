@@ -71,6 +71,7 @@ const settings: Settings = {
   jwksUrl: 'https://example.auth0.com/.well-known/jwks.json',
   auth0OpenidConfigurationUrl: 'https://example.auth0.com/.well-known/openid-configuration',
   requireAuth: true,
+  allowExampleAdapter: false,
   strictAcceptHeader: true,
   bindHost: '127.0.0.1',
   port: 8000,
