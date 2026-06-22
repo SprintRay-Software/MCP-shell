@@ -7,32 +7,8 @@ Multi-env is opt-in and additive. When a consumer wants dev and prod, they add e
 overlays for the selected profile. The app image and the logical input contract stay the same across
 profiles.
 
-## Logical inputs and runtime envs
-
-All profiles use the logical inputs from `deploy/README.md`:
-
-- `image_ref`
-- `service_name`
-- `hostname`
-- `tls_cert`
-- `auth0_issuer`
-- `auth0_audience`
-- `auth0_jwks_url`
-- `public_base_url`
-- `require_auth`
-- `aws_region`
-
-Profiles map those inputs to Terraform variables, Helm values, or compose `.env` entries. The app
-receives:
-
-| Logical input | Runtime env |
-|---|---|
-| `service_name` | `MCP_SHELL_SERVICE_NAME` |
-| `auth0_issuer` | `MCP_SHELL_AUTH_ISSUER` |
-| `auth0_audience` | `MCP_SHELL_AUTH_AUDIENCE` |
-| `auth0_jwks_url` | `MCP_SHELL_JWKS_URL` |
-| `public_base_url` | `MCP_SHELL_PUBLIC_BASE_URL` |
-| `require_auth` | `MCP_SHELL_REQUIRE_AUTH` |
+The canonical logical input contract and runtime mapping are owned by
+[deploy/README.md#uniform-input-contract](./README.md#uniform-input-contract).
 
 ## No Terraform workspaces
 

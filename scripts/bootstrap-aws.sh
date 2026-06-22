@@ -10,6 +10,7 @@ Run aws sso login before using this script.
 
 Options:
   --bucket NAME       S3 state bucket name.
+  --env ENV           Use the standard ECS Fargate per-env state key for ENV.
   --lock-table NAME   DynamoDB lock table name.
   --region REGION     AWS region for the backend resources.
   --state-key KEY     Terraform state key to print in backend.hcl.
@@ -39,13 +40,19 @@ need_command() {
 bucket="${MCP_SHELL_TF_STATE_BUCKET:-}"
 lock_table="${MCP_SHELL_TF_LOCK_TABLE:-mcp-shell-terraform-locks}"
 region="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
-state_key="${MCP_SHELL_TF_STATE_KEY:-mcp-shell/ecs-fargate/dev/terraform.tfstate}"
+state_key="${MCP_SHELL_TF_STATE_KEY:-}"
+env_name=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --bucket)
       [[ $# -ge 2 ]] || die "--bucket requires a value."
       bucket="$2"
+      shift 2
+      ;;
+    --env)
+      [[ $# -ge 2 ]] || die "--env requires a value."
+      env_name="$2"
       shift 2
       ;;
     --lock-table)
@@ -72,6 +79,19 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -n "$env_name" && -n "$state_key" ]]; then
+  die "Use either --env or --state-key, not both."
+fi
+
+if [[ -n "$env_name" ]]; then
+  [[ "$env_name" =~ ^[a-z0-9-]+$ ]] || die "--env must contain only lowercase letters, digits, and hyphens."
+  state_key="mcp-shell/ecs-fargate/${env_name}/terraform.tfstate"
+fi
+
+if [[ -z "$state_key" ]]; then
+  state_key="mcp-shell/ecs-fargate/terraform.tfstate"
+fi
 
 need_command aws
 

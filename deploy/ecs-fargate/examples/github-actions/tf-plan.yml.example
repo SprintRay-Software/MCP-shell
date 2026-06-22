@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   plan:
-    if: ${{ vars.TF_PLAN_ENABLED == 'true' }}
+    if: ${{ vars.TF_PLAN_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
     name: plan ${{ matrix.env }}
     runs-on: ubuntu-latest
     strategy:

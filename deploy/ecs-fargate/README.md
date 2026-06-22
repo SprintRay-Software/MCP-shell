@@ -14,8 +14,19 @@ ALB-fronted Fargate task. The default path is ALB-only. CloudFront and WAF are a
 - Auth0 issuer, audience, and JWKS URL for this tenant.
 - Auth0 tenant setup: see [../AUTH0.md](../AUTH0.md).
 - A digest-pinned container image; see `../IMAGE.md`.
+- AWS permissions for Terraform; see [../IAM-POLICIES.md](../IAM-POLICIES.md).
 - Either an existing VPC with public and private subnets, or `create_vpc = true`.
 - Shared Terraform state bootstrap from `../aws-bootstrap.md`.
+
+### BYO VPC network prerequisites
+
+When `create_vpc = false`, private task subnets need outbound reachability through NAT or VPC
+endpoints for ECR API, ECR Docker registry, CloudWatch Logs, S3 for ECR layers, and Secrets Manager
+when `runtime_secrets` is non-empty. Tasks also need internet/NAT reachability to the Auth0 issuer
+and JWKS URL.
+
+Missing egress usually appears as ECS task-start failures. Missing Auth0/JWKS reachability can also
+surface as repeated `401` responses because token verification cannot fetch signing keys.
 
 ## 3. Single-node caveat
 
@@ -26,22 +37,14 @@ one always-on task: no autoscaling, no scale-to-zero, and deploys briefly drop i
 
 The canonical input contract is in `../README.md#uniform-input-contract`.
 
-| Logical input | Terraform variable | Runtime mapping |
-|---|---|---|
-| `image_ref` | `image_ref` | ECS container image |
-| `service_name` | `service_name` | `MCP_SHELL_SERVICE_NAME` |
-| `hostname` | `hostname` | ALB/CloudFront DNS name |
-| `tls_cert` | `tls_cert` | ALB HTTPS listener certificate |
-| `auth0_issuer` | `auth0_issuer` | `MCP_SHELL_AUTH_ISSUER` |
-| `auth0_audience` | `auth0_audience` | `MCP_SHELL_AUTH_AUDIENCE` |
-| `auth0_jwks_url` | `auth0_jwks_url` | `MCP_SHELL_JWKS_URL` |
-| `public_base_url` | `public_base_url` | `MCP_SHELL_PUBLIC_BASE_URL` |
-| `require_auth` | `require_auth` | `MCP_SHELL_REQUIRE_AUTH` |
-| `aws_region` | `aws_region` | provider and awslogs region |
+For this profile, those logical names are the Terraform variable names in `terraform.tfvars`.
+`image_ref` becomes the ECS container image, `hostname` is the ALB or CloudFront DNS name, `tls_cert`
+is the regional ACM certificate for the ALB HTTPS listener, and `aws_region` drives the provider and
+awslogs region.
 
 Profile-only inputs include `create_vpc`, subnet IDs, `task_cpu`, `task_memory`,
 `log_retention_days`, `runtime_secrets`, `runtime_secrets_kms_key_arn`,
-`enable_cloudfront_waf`, `cloudfront_tls_cert`,
+`enable_cloudfront_waf`, `cloudfront_tls_cert`, `origin_hostname`,
 `waf_rate_limit_per_5m`, `enable_waf_anonymous_ip_list`,
 `enable_alb_deletion_protection`, `cloudfront_retain_on_delete`, and `tags`.
 
@@ -59,6 +62,19 @@ When WAF is enabled, the ACL includes AWS managed rule groups and an IP rate lim
 `enable_alb_deletion_protection` protects the ALB from accidental deletion, and
 `cloudfront_retain_on_delete` retains and disables CloudFront instead of deleting it during
 destroy. Both deletion-protection toggles default to `false` for starter teardown.
+
+### Edge hardening
+
+The ALB bypass controls activate only when `enable_cloudfront_waf = true`. In that mode, CloudFront
+sends a generated `X-Origin-Verify` header to the origin, the ALB HTTPS listener returns `403` by
+default, and a listener rule forwards traffic only when that header matches. The ALB security group
+also restricts `:443` ingress to the AWS-managed CloudFront origin-facing prefix list while keeping
+`:80` redirect behavior unchanged.
+
+For CloudFront-to-ALB HTTPS, set `origin_hostname` to a DNS name that points at the ALB and is
+covered by `tls_cert`. If `origin_hostname = null`, CloudFront uses the ALB DNS name, which preserves
+the default behavior but requires the operator to account for origin certificate name matching before
+enabling edge.
 
 ## 6. Runtime secrets
 
@@ -110,6 +126,10 @@ terraform plan
 terraform apply
 ```
 
+`scripts/preflight.sh` is a single-env helper for `terraform.tfvars`. The layered
+`common.auto.tfvars` plus `environments/<env>.tfvars` model is validated by Terraform and the CD
+helper.
+
 Point DNS for `hostname` to `dns_target_hostname`: the ALB DNS name by default, or the CloudFront
 domain when the optional toggle is enabled.
 
@@ -153,7 +173,9 @@ Baseline cost is one always-on Fargate task, ALB hours/LCUs, CloudWatch logs, an
 - Target health failing: check `/ready`, task logs, subnet routing, and task SG ingress from ALB.
 - Auth failing: confirm `auth0_issuer`, `auth0_audience`, and `auth0_jwks_url`.
 - Long MCP streams ending early: confirm ALB `idle_timeout` remains `3600`.
-- CloudFront TLS errors: `cloudfront_tls_cert` must be an ACM ARN from `us-east-1`.
+- CloudFront viewer TLS errors: `cloudfront_tls_cert` must be an ACM ARN from `us-east-1`.
+- CloudFront origin TLS errors: set `origin_hostname` to a DNS name that points at the ALB and is
+  covered by `tls_cert`.
 
 ## 13. Continuous deployment
 

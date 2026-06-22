@@ -69,7 +69,7 @@ Set these profile inputs in your Terraform tfvars, Helm values, or Compose `.env
 - `auth0_jwks_url`: usually `https://<tenant>.<region>.auth0.com/.well-known/jwks.json`.
 
 For how these profile inputs map to `MCP_SHELL_*` runtime env vars, see
-[ENVIRONMENTS.md#logical-inputs-and-runtime-envs](./ENVIRONMENTS.md#logical-inputs-and-runtime-envs).
+[deploy/README.md#uniform-input-contract](./README.md#uniform-input-contract).
 
 If `MCP_SHELL_JWKS_URL` is omitted, the app derives it as `${issuer}.well-known/jwks.json`.
 

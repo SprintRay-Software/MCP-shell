@@ -1,4 +1,4 @@
-image_ref: ghcr.io/OWNER/mcp-shell@sha256:REPLACE_ME
+image_ref: "<your-registry>/mcp-shell@sha256:<digest>"
 imagePullPolicy: IfNotPresent
 
 service_name: mcp-shell

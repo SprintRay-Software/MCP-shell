@@ -79,7 +79,8 @@ image_ref=ghcr.io/<org>/mcp-shell@sha256:<digest>
 ## Profile image input
 
 - `deploy/ecs-fargate/` requires `image_ref` in Terraform tfvars.
-- `deploy/k8s/` requires `image_ref` in values; the shipped chart placeholder is `REPLACE_ME`.
+- `deploy/k8s/` requires `image_ref` in values; the shipped chart placeholder is
+  `<your-registry>/mcp-shell@sha256:<digest>`.
 - `deploy/compose/` requires `image_ref` in `.env`.
 
 There is no working default image. Set `image_ref` to your own registry digest unless you have

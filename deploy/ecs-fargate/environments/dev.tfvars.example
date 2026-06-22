@@ -48,6 +48,9 @@ enable_cloudfront_waf = false
 # Supplies the us-east-1 ACM cert required for CloudFront aliases; default null keeps edge TLS off.
 # cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<dev-cloudfront-certificate-id>"
 
+# Optional CloudFront-to-ALB origin hostname. Point this DNS name at the ALB and cover it with tls_cert.
+# origin_hostname = "origin.dev.mcp.example.com"
+
 # Blocks source IPs above this five-minute request count when WAF is on; default 2000 is dormant until WAF is enabled.
 # waf_rate_limit_per_5m = 2000
 

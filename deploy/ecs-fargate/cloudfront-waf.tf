@@ -3,6 +3,13 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name  = "Managed-CachingDisabled"
 }
 
+resource "random_password" "cloudfront_origin_secret" {
+  count = var.enable_cloudfront_waf ? 1 : 0
+
+  length  = 32
+  special = false
+}
+
 resource "aws_cloudfront_origin_request_policy" "mcp" {
   count = var.enable_cloudfront_waf ? 1 : 0
   name  = "${local.name_prefix}-mcp-origin"
@@ -173,8 +180,13 @@ resource "aws_cloudfront_distribution" "this" {
   web_acl_id       = aws_wafv2_web_acl.this[0].arn
 
   origin {
-    domain_name = aws_lb.this.dns_name
+    domain_name = var.origin_hostname != null ? var.origin_hostname : aws_lb.this.dns_name
     origin_id   = local.alb_origin_id
+
+    custom_header {
+      name  = "X-Origin-Verify"
+      value = random_password.cloudfront_origin_secret[0].result
+    }
 
     custom_origin_config {
       http_port                = 80

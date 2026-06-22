@@ -1,3 +1,8 @@
+data "aws_ec2_managed_prefix_list" "cloudfront_origin_facing" {
+  count = var.enable_cloudfront_waf ? 1 : 0
+  name  = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
 resource "aws_security_group" "alb" {
   name        = "${local.name_prefix}-alb"
   description = "Public ALB ingress for ${var.service_name}"
@@ -11,12 +16,28 @@ resource "aws_security_group" "alb" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  ingress {
-    description = "HTTPS"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+  dynamic "ingress" {
+    for_each = var.enable_cloudfront_waf ? [] : [1]
+
+    content {
+      description = "HTTPS"
+      from_port   = 443
+      to_port     = 443
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.enable_cloudfront_waf ? [1] : []
+
+    content {
+      description     = "HTTPS from CloudFront origin-facing prefix list"
+      from_port       = 443
+      to_port         = 443
+      protocol        = "tcp"
+      prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront_origin_facing[0].id]
+    }
   }
 
   egress {

@@ -7,7 +7,7 @@
 
 # 1. Image & promotion
 # Promote only this digest across environments. Dev and prod should consume the same image_ref.
-image_ref = "ghcr.io/<org>/mcp-shell@sha256:<digest>"
+image_ref = "123456789012.dkr.ecr.us-west-2.amazonaws.com/mcp-shell@sha256:<digest>"
 
 # 2. Public endpoint
 # Not set here. Keep service_name, hostname, public_base_url, and tls_cert in env files.
@@ -32,6 +32,9 @@ require_auth = true
 
 # Supplies a shared us-east-1 ACM cert for CloudFront aliases; default null keeps edge TLS off.
 # cloudfront_tls_cert = "arn:aws:acm:us-east-1:<account-id>:certificate/<cloudfront-certificate-id>"
+
+# Optional CloudFront-to-ALB origin hostname. Point this DNS name at the ALB and cover it with tls_cert.
+# origin_hostname = "origin.mcp.example.com"
 
 # Blocks source IPs above this five-minute request count when WAF is on; default 2000 is dormant until WAF is enabled.
 # waf_rate_limit_per_5m = 2000
