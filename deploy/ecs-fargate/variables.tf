@@ -66,6 +66,18 @@ variable "require_auth" {
   default     = true
 }
 
+variable "runtime_secrets" {
+  description = "Map of container env var name => AWS Secrets Manager secret ARN. Injected as ECS secrets (never plaintext). Leave empty for the example adapter."
+  type        = map(string)
+  default     = {}
+}
+
+variable "runtime_secrets_kms_key_arn" {
+  description = "Optional customer-managed KMS key ARN that encrypts runtime_secrets."
+  type        = string
+  default     = null
+}
+
 variable "create_vpc" {
   description = "Create a starter VPC instead of using vpc_id and subnet ID inputs."
   type        = bool

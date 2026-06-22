@@ -22,6 +22,12 @@ resource "aws_ecs_task_definition" "this" {
       ]
 
       environment = local.app_environment_list
+      secrets = [
+        for name, value_from in var.runtime_secrets : {
+          name      = name
+          valueFrom = value_from
+        }
+      ]
 
       logConfiguration = {
         logDriver = "awslogs"

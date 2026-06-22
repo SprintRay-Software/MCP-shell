@@ -23,8 +23,12 @@ one_line() {
 }
 
 require_base_url() {
+  if [[ -z "${BASE_URL:-}" && -n "${MCP_SHELL_BASE_URL:-}" ]]; then
+    BASE_URL="$MCP_SHELL_BASE_URL"
+  fi
+
   if [[ -z "${BASE_URL:-}" ]]; then
-    fail "input" "BASE_URL=missing"
+    fail "input" "BASE_URL=missing MCP_SHELL_BASE_URL=missing"
     exit 2
   fi
 
