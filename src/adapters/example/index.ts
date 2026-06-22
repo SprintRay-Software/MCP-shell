@@ -35,7 +35,7 @@ const counterIncrementInput = z.object({
   name: z.string().optional().default('default'),
   by: z.number().optional().default(1),
 })
-const utcNowInput = z.object({})
+const egressIpInput = z.object({})
 const secretWeatherInput = z.object({
   city: z.string(),
 })
@@ -239,12 +239,13 @@ export function createExampleAdapter(
     }),
   }
 
-  const utcNowTool: ToolCapability<typeof utcNowInput> = {
-    name: 'example_utc_now',
-    title: 'Example UTC Now',
-    description: 'Returns a deterministic offline UTC value unless live HTTP is enabled.',
+  const egressIpTool: ToolCapability<typeof egressIpInput> = {
+    name: 'example_egress_ip',
+    title: 'Example Egress IP',
+    description:
+      'Reports the public egress IP this server reaches the internet from (e.g. the ECS task NAT gateway). Offline by default; set EXAMPLE_LIVE_HTTP=true for a real outbound call.',
     requiredScopes: { allOf: ['example:read'] },
-    inputSchema: utcNowInput,
+    inputSchema: egressIpInput,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -253,13 +254,21 @@ export function createExampleAdapter(
     },
     handler: async (_args, ctx) => {
       if (env.EXAMPLE_LIVE_HTTP !== 'true') {
-        return { source: 'offline', utc: '1970-01-01T00:00:00.000Z' }
+        return {
+          source: 'offline',
+          ip: '203.0.113.10',
+          note: 'Reserved documentation IP. Set EXAMPLE_LIVE_HTTP=true to see the real egress IP.',
+        }
       }
 
-      const body = (await fetchJson('https://worldtimeapi.org/api/timezone/Etc/UTC', {
+      const body = (await fetchJson('https://api.ipify.org?format=json', {
         signal: ctx.signal,
-      })) as { utc_datetime: string }
-      return { source: 'live', utc: body.utc_datetime }
+      })) as { ip: string }
+      return {
+        source: 'live',
+        ip: body.ip,
+        note: 'Public egress IP as seen by downstream services (the NAT gateway IP in ECS).',
+      }
     },
   }
 
@@ -304,7 +313,7 @@ export function createExampleAdapter(
       calculatorTool,
       echoStructuredTool,
       counterIncrementTool,
-      utcNowTool,
+      egressIpTool,
       secretWeatherTool,
       adminProbeTool,
     ],

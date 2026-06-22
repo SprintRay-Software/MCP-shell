@@ -26,7 +26,7 @@ describe('example adapter', () => {
       'example_calculator',
       'example_echo_structured',
       'example_counter_increment',
-      'example_utc_now',
+      'example_egress_ip',
       'example_secret_weather',
       'example_admin_probe',
     ])
@@ -57,7 +57,7 @@ describe('example adapter', () => {
       { allOf: ['example:read'] }, // example_calculator
       { allOf: ['example:read'] }, // example_echo_structured
       { allOf: ['example:read'] }, // example_counter_increment
-      { allOf: ['example:read'] }, // example_utc_now
+      { allOf: ['example:read'] }, // example_egress_ip
       { allOf: ['example:read'] }, // example_secret_weather
       { allOf: ['example:admin'] }, // example_admin_probe
       { allOf: ['example:read'] }, // example_status
@@ -165,34 +165,32 @@ describe('example adapter', () => {
     })
   })
 
-  test('utc_now defaults offline and uses injected fetchJson only when live HTTP is enabled', async () => {
+  test('egress_ip defaults offline and uses injected fetchJson only when live HTTP is enabled', async () => {
     const offlineFetchJson = vi.fn()
     const offlineAdapter = createExampleAdapter(createExampleStore(), {
       fetchJson: offlineFetchJson,
       env: {},
     })
-    const offlineUtcNow = offlineAdapter.tools.find((tool) => tool.name === 'example_utc_now')
+    const offlineEgress = offlineAdapter.tools.find((tool) => tool.name === 'example_egress_ip')
 
-    await expect(offlineUtcNow?.handler({}, ctx)).resolves.toEqual({
+    expect(await offlineEgress?.handler({}, ctx)).toMatchObject({
       source: 'offline',
-      utc: '1970-01-01T00:00:00.000Z',
+      ip: '203.0.113.10',
     })
     expect(offlineFetchJson).not.toHaveBeenCalled()
 
-    const liveFetchJson = vi.fn().mockResolvedValue({
-      utc_datetime: '2026-06-21T23:52:00.000Z',
-    })
+    const liveFetchJson = vi.fn().mockResolvedValue({ ip: '198.51.100.7' })
     const liveAdapter = createExampleAdapter(createExampleStore(), {
       fetchJson: liveFetchJson,
       env: { EXAMPLE_LIVE_HTTP: 'true' },
     })
-    const liveUtcNow = liveAdapter.tools.find((tool) => tool.name === 'example_utc_now')
+    const liveEgress = liveAdapter.tools.find((tool) => tool.name === 'example_egress_ip')
 
-    await expect(liveUtcNow?.handler({}, ctx)).resolves.toEqual({
+    expect(await liveEgress?.handler({}, ctx)).toMatchObject({
       source: 'live',
-      utc: '2026-06-21T23:52:00.000Z',
+      ip: '198.51.100.7',
     })
-    expect(liveFetchJson).toHaveBeenCalledWith('https://worldtimeapi.org/api/timezone/Etc/UTC', {
+    expect(liveFetchJson).toHaveBeenCalledWith('https://api.ipify.org?format=json', {
       signal: ctx.signal,
     })
   })
