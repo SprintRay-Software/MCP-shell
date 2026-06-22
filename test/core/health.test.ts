@@ -6,6 +6,7 @@ const settings = loadSettings({
   MCP_SHELL_SERVICE_NAME: 'example-shell',
   MCP_SHELL_VERSION: '1.2.3',
   MCP_SHELL_ENVIRONMENT: 'test',
+  MCP_SHELL_REQUIRE_AUTH: 'false',
 })
 
 describe('health routes', () => {

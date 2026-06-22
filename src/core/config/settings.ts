@@ -27,8 +27,15 @@ export interface Settings {
 }
 
 export function loadSettings(env: EnvSource): Settings {
+  const requireAuth = bool(env, 'MCP_SHELL_REQUIRE_AUTH', true)
   const authIssuer = normalizeIssuer(
-    optionalString(env, 'MCP_SHELL_AUTH_ISSUER', DEFAULT_AUTH_ISSUER) ?? DEFAULT_AUTH_ISSUER,
+    authString(env, 'MCP_SHELL_AUTH_ISSUER', requireAuth, DEFAULT_AUTH_ISSUER),
+  )
+  const authAudience = authString(
+    env,
+    'MCP_SHELL_AUTH_AUDIENCE',
+    requireAuth,
+    DEFAULT_AUTH_AUDIENCE,
   )
   const publicBaseUrl = normalizeBaseUrl(
     optionalString(env, 'MCP_SHELL_PUBLIC_BASE_URL', DEFAULT_PUBLIC_BASE_URL) ??
@@ -50,19 +57,35 @@ export function loadSettings(env: EnvSource): Settings {
       optionalString(env, 'MCP_SHELL_MCP_PATH', DEFAULT_MCP_PATH) ?? DEFAULT_MCP_PATH,
     ),
     authIssuer,
-    authAudience:
-      optionalString(env, 'MCP_SHELL_AUTH_AUDIENCE', DEFAULT_AUTH_AUDIENCE) ??
-      DEFAULT_AUTH_AUDIENCE,
+    authAudience,
     jwksUrl: optionalString(env, 'MCP_SHELL_JWKS_URL') ?? `${authIssuer}.well-known/jwks.json`,
     auth0OpenidConfigurationUrl:
       optionalString(env, 'MCP_SHELL_AUTH0_OPENID_CONFIGURATION_URL') ??
       `${authIssuer}.well-known/openid-configuration`,
-    requireAuth: bool(env, 'MCP_SHELL_REQUIRE_AUTH', true),
+    requireAuth,
     strictAcceptHeader: bool(env, 'MCP_SHELL_STRICT_ACCEPT_HEADER', false),
     bindHost: optionalString(env, 'MCP_SHELL_BIND_HOST', env.HOST ?? '0.0.0.0') ?? '0.0.0.0',
     port:
       env.MCP_SHELL_PORT !== undefined ? int(env, 'MCP_SHELL_PORT', 8000) : int(env, 'PORT', 8000),
   }
+}
+
+function authString(
+  env: EnvSource,
+  name: 'MCP_SHELL_AUTH_ISSUER' | 'MCP_SHELL_AUTH_AUDIENCE',
+  requireAuth: boolean,
+  defaultValue: string,
+): string {
+  const value = optionalString(env, name)
+  if (value !== undefined) {
+    return value
+  }
+  if (!requireAuth) {
+    return defaultValue
+  }
+  throw new Error(
+    `missing_required_auth_config:${name} (required when MCP_SHELL_REQUIRE_AUTH=true)`,
+  )
 }
 
 function normalizeBaseUrl(value: string): string {

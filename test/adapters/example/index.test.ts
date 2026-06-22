@@ -21,12 +21,21 @@ describe('example adapter', () => {
       version: '0.1.0',
       declaredScopes: ['example:read', 'example:admin'],
     })
-    expect(exampleAdapter.tools.map((tool) => tool.name)).toEqual(['example_ping'])
-    expect(exampleAdapter.resources.map((resource) => resource.name)).toEqual(['example_status'])
+    expect(exampleAdapter.tools.map((tool) => tool.name)).toEqual([
+      'example_ping',
+      'example_calculator',
+    ])
+    expect(exampleAdapter.resources.map((resource) => resource.name)).toEqual([
+      'example_status',
+      'example_universe',
+    ])
     expect(exampleAdapter.resourceTemplates?.map((template) => template.name)).toEqual([
       'example_item',
     ])
-    expect(exampleAdapter.prompts.map((prompt) => prompt.name)).toEqual(['example_summary'])
+    expect(exampleAdapter.prompts.map((prompt) => prompt.name)).toEqual([
+      'example_summary',
+      'example_calculator_prompt',
+    ])
   })
 
   test('requires declared scopes on every capability', () => {
@@ -38,10 +47,13 @@ describe('example adapter', () => {
     ].map((capability) => capability.requiredScopes)
 
     expect(requirements).toEqual([
-      { allOf: ['example:read'] },
-      { allOf: ['example:read'] },
-      { allOf: ['example:read'] },
-      { allOf: ['example:admin'] },
+      { allOf: ['example:read'] }, // example_ping
+      { allOf: ['example:read'] }, // example_calculator
+      { allOf: ['example:read'] }, // example_status
+      { allOf: ['example:read'] }, // example_universe
+      { allOf: ['example:read'] }, // example_item template
+      { allOf: ['example:admin'] }, // example_summary
+      { allOf: ['example:admin'] }, // example_calculator_prompt
     ])
   })
 
@@ -84,5 +96,37 @@ describe('example adapter', () => {
       type: 'text',
       text: 'Summarize adapter seams for subject-1.',
     })
+  })
+
+  test('calculator tool evaluates each operation and guards divide-by-zero', async () => {
+    const calculator = exampleAdapter.tools.find((tool) => tool.name === 'example_calculator')
+
+    expect(await calculator?.handler({ op: 'add', left: 2, right: 3 }, ctx)).toMatchObject({
+      result: 5,
+    })
+    expect(await calculator?.handler({ op: 'sub', left: 10, right: 4 }, ctx)).toMatchObject({
+      result: 6,
+    })
+    expect(await calculator?.handler({ op: 'mul', left: 6, right: 7 }, ctx)).toMatchObject({
+      result: 42,
+    })
+    expect(await calculator?.handler({ op: 'div', left: 9, right: 3 }, ctx)).toMatchObject({
+      result: 3,
+    })
+    expect(() => calculator?.handler({ op: 'div', left: 1, right: 0 }, ctx)).toThrow(
+      'division_by_zero',
+    )
+  })
+
+  test('universe resource reveals the answer to everything', async () => {
+    const universe = exampleAdapter.resources.find(
+      (resource) => resource.name === 'example_universe',
+    )
+    const result = await universe?.read(new URL('example://universe'), ctx)
+    const content = result?.contents[0]
+
+    expect(content && 'text' in content ? content.text : undefined).toBe(
+      'the meaning of the universe = 42',
+    )
   })
 })
