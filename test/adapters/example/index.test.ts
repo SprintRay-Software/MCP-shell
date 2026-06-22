@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createExampleAdapter, exampleAdapter } from '../../../src/adapters/example/index.js'
 import { createExampleStore } from '../../../src/adapters/example/store.js'
 import type { GovernedAdapterContext } from '../../../src/core/types.js'
@@ -24,6 +24,11 @@ describe('example adapter', () => {
     expect(exampleAdapter.tools.map((tool) => tool.name)).toEqual([
       'example_ping',
       'example_calculator',
+      'example_echo_structured',
+      'example_counter_increment',
+      'example_utc_now',
+      'example_secret_weather',
+      'example_admin_probe',
     ])
     expect(exampleAdapter.resources.map((resource) => resource.name)).toEqual([
       'example_status',
@@ -31,6 +36,7 @@ describe('example adapter', () => {
     ])
     expect(exampleAdapter.resourceTemplates?.map((template) => template.name)).toEqual([
       'example_item',
+      'example_counter',
     ])
     expect(exampleAdapter.prompts.map((prompt) => prompt.name)).toEqual([
       'example_summary',
@@ -49,9 +55,15 @@ describe('example adapter', () => {
     expect(requirements).toEqual([
       { allOf: ['example:read'] }, // example_ping
       { allOf: ['example:read'] }, // example_calculator
+      { allOf: ['example:read'] }, // example_echo_structured
+      { allOf: ['example:read'] }, // example_counter_increment
+      { allOf: ['example:read'] }, // example_utc_now
+      { allOf: ['example:read'] }, // example_secret_weather
+      { allOf: ['example:admin'] }, // example_admin_probe
       { allOf: ['example:read'] }, // example_status
       { allOf: ['example:read'] }, // example_universe
       { allOf: ['example:read'] }, // example_item template
+      { allOf: ['example:read'] }, // example_counter template
       { allOf: ['example:admin'] }, // example_summary
       { allOf: ['example:admin'] }, // example_calculator_prompt
     ])
@@ -116,6 +128,127 @@ describe('example adapter', () => {
     expect(() => calculator?.handler({ op: 'div', left: 1, right: 0 }, ctx)).toThrow(
       'division_by_zero',
     )
+  })
+
+  test('structured echo returns content and structuredContent', async () => {
+    const echo = exampleAdapter.tools.find((tool) => tool.name === 'example_echo_structured')
+
+    expect(await echo?.handler({ text: 'hello', uppercase: true }, ctx)).toMatchObject({
+      content: [{ type: 'text', text: 'HELLO' }],
+      structuredContent: {
+        original: 'hello',
+        transformed: 'HELLO',
+        length: 5,
+      },
+    })
+  })
+
+  test('counter increment is readable through the injected store resource template', async () => {
+    const store = createExampleStore()
+    const adapter = createExampleAdapter(store)
+    const increment = adapter.tools.find((tool) => tool.name === 'example_counter_increment')
+    const counter = adapter.resourceTemplates?.find(
+      (template) => template.name === 'example_counter',
+    )
+
+    expect(await increment?.handler({ name: 'alpha', by: 3 }, ctx)).toEqual({
+      name: 'alpha',
+      value: 3,
+    })
+
+    const result = await counter?.read(new URL('example://counters/alpha'), { name: 'alpha' }, ctx)
+    const content = result?.contents[0]
+
+    expect(content && 'text' in content ? JSON.parse(content.text) : undefined).toEqual({
+      name: 'alpha',
+      value: 3,
+    })
+  })
+
+  test('utc_now defaults offline and uses injected fetchJson only when live HTTP is enabled', async () => {
+    const offlineFetchJson = vi.fn()
+    const offlineAdapter = createExampleAdapter(createExampleStore(), {
+      fetchJson: offlineFetchJson,
+      env: {},
+    })
+    const offlineUtcNow = offlineAdapter.tools.find((tool) => tool.name === 'example_utc_now')
+
+    await expect(offlineUtcNow?.handler({}, ctx)).resolves.toEqual({
+      source: 'offline',
+      utc: '1970-01-01T00:00:00.000Z',
+    })
+    expect(offlineFetchJson).not.toHaveBeenCalled()
+
+    const liveFetchJson = vi.fn().mockResolvedValue({
+      utc_datetime: '2026-06-21T23:52:00.000Z',
+    })
+    const liveAdapter = createExampleAdapter(createExampleStore(), {
+      fetchJson: liveFetchJson,
+      env: { EXAMPLE_LIVE_HTTP: 'true' },
+    })
+    const liveUtcNow = liveAdapter.tools.find((tool) => tool.name === 'example_utc_now')
+
+    await expect(liveUtcNow?.handler({}, ctx)).resolves.toEqual({
+      source: 'live',
+      utc: '2026-06-21T23:52:00.000Z',
+    })
+    expect(liveFetchJson).toHaveBeenCalledWith('https://worldtimeapi.org/api/timezone/Etc/UTC', {
+      signal: ctx.signal,
+    })
+  })
+
+  test('secret_weather skips HTTP without a key and uses injected env when configured', async () => {
+    const offlineFetchJson = vi.fn()
+    const offlineAdapter = createExampleAdapter(createExampleStore(), {
+      fetchJson: offlineFetchJson,
+      env: {},
+    })
+    const offlineWeather = offlineAdapter.tools.find(
+      (tool) => tool.name === 'example_secret_weather',
+    )
+
+    await expect(offlineWeather?.handler({ city: 'Los Angeles' }, ctx)).resolves.toEqual({
+      configured: false,
+      source: 'offline',
+      city: 'Los Angeles',
+      weather: null,
+    })
+    expect(offlineFetchJson).not.toHaveBeenCalled()
+
+    const liveFetchJson = vi.fn().mockResolvedValue({ temp: 24 })
+    const liveAdapter = createExampleAdapter(createExampleStore(), {
+      fetchJson: liveFetchJson,
+      env: { DEMO_API_KEY: 'demo-secret' },
+    })
+    const liveWeather = liveAdapter.tools.find((tool) => tool.name === 'example_secret_weather')
+    const result = await liveWeather?.handler({ city: 'Los Angeles' }, ctx)
+
+    expect(result).toEqual({
+      configured: true,
+      source: 'live',
+      city: 'Los Angeles',
+      tempC: 24,
+    })
+    expect(JSON.stringify(result)).not.toContain('demo-secret')
+    expect(liveFetchJson).toHaveBeenCalledWith(
+      'https://api.api-ninjas.com/v1/weather?city=Los%20Angeles',
+      {
+        headers: { 'X-Api-Key': 'demo-secret' },
+        signal: ctx.signal,
+      },
+    )
+  })
+
+  test('admin probe omits token-like input from the result', async () => {
+    const probe = exampleAdapter.tools.find((tool) => tool.name === 'example_admin_probe')
+    const result = await probe?.handler({ action: 'preview', token: 'secret-token' }, ctx)
+
+    expect(result).toEqual({
+      ok: true,
+      action: 'preview',
+      subject: 'subject-1',
+    })
+    expect(JSON.stringify(result)).not.toContain('secret-token')
   })
 
   test('universe resource reveals the answer to everything', async () => {
