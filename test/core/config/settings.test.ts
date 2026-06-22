@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest'
 import { loadSettings } from '../../../src/core/config/settings.js'
 
 describe('settings loader', () => {
-  test('loads neutral defaults', () => {
-    expect(loadSettings({})).toEqual({
+  test('loads neutral defaults when auth is disabled', () => {
+    expect(loadSettings({ MCP_SHELL_REQUIRE_AUTH: 'false' })).toEqual({
       serviceName: 'mcp-shell',
       resourceName: 'mcp-shell',
       environment: 'local',
@@ -14,11 +14,41 @@ describe('settings loader', () => {
       authAudience: 'https://mcp-shell.local',
       jwksUrl: 'https://example.auth0.com/.well-known/jwks.json',
       auth0OpenidConfigurationUrl: 'https://example.auth0.com/.well-known/openid-configuration',
-      requireAuth: true,
+      requireAuth: false,
       strictAcceptHeader: false,
       bindHost: '0.0.0.0',
       port: 8000,
     })
+  })
+
+  test('requires issuer and audience when auth is enabled', () => {
+    expect(() => loadSettings({})).toThrow(
+      'missing_required_auth_config:MCP_SHELL_AUTH_ISSUER (required when MCP_SHELL_REQUIRE_AUTH=true)',
+    )
+    expect(() =>
+      loadSettings({
+        MCP_SHELL_AUTH_ISSUER: 'https://issuer.example.com/',
+      }),
+    ).toThrow(
+      'missing_required_auth_config:MCP_SHELL_AUTH_AUDIENCE (required when MCP_SHELL_REQUIRE_AUTH=true)',
+    )
+  })
+
+  test('loads auth-required config when issuer and audience are present', () => {
+    const settings = loadSettings({
+      MCP_SHELL_AUTH_ISSUER: 'https://issuer.example.com/',
+      MCP_SHELL_AUTH_AUDIENCE: 'https://api.example.com/mcp',
+    })
+
+    expect(settings).toMatchObject({
+      authIssuer: 'https://issuer.example.com/',
+      authAudience: 'https://api.example.com/mcp',
+      requireAuth: true,
+    })
+    expect(settings.jwksUrl).toBe('https://issuer.example.com/.well-known/jwks.json')
+    expect(settings.auth0OpenidConfigurationUrl).toBe(
+      'https://issuer.example.com/.well-known/openid-configuration',
+    )
   })
 
   test('reads shell env names and generic process fallbacks only', () => {
@@ -52,7 +82,14 @@ describe('settings loader', () => {
   })
 
   test('uses generic fallbacks when shell env names are absent', () => {
-    expect(loadSettings({ ENV: 'test', HOST: '127.0.0.1', PORT: '7777' })).toMatchObject({
+    expect(
+      loadSettings({
+        ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '7777',
+        MCP_SHELL_REQUIRE_AUTH: 'false',
+      }),
+    ).toMatchObject({
       environment: 'test',
       bindHost: '127.0.0.1',
       port: 7777,
@@ -63,6 +100,7 @@ describe('settings loader', () => {
     const settings = loadSettings({
       MCP_SHELL_PUBLIC_BASE_URL: ' https://shell.example.com/// ',
       MCP_SHELL_AUTH_ISSUER: 'https://issuer.example.com///',
+      MCP_SHELL_AUTH_AUDIENCE: 'https://api.example.com/mcp',
       MCP_SHELL_MCP_PATH: 'mcp///',
     })
 
@@ -79,6 +117,7 @@ describe('settings loader', () => {
     const settings = loadSettings({
       MCP_SHELL_JWKS_URL: 'https://keys.example.com/jwks.json',
       MCP_SHELL_AUTH0_OPENID_CONFIGURATION_URL: 'https://issuer.example.com/configuration',
+      MCP_SHELL_REQUIRE_AUTH: 'false',
     })
 
     expect(settings.jwksUrl).toBe('https://keys.example.com/jwks.json')

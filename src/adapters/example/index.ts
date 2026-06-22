@@ -9,6 +9,11 @@ const pingInput = z.object({
 const summaryArgs = {
   topic: z.string().optional(),
 }
+const calculatorInput = z.object({
+  op: z.enum(['add', 'sub', 'mul', 'div']),
+  left: z.number(),
+  right: z.number(),
+})
 
 const pingTool: ToolCapability<typeof pingInput> = {
   name: 'example_ping',
@@ -27,6 +32,55 @@ const pingTool: ToolCapability<typeof pingInput> = {
     echo: args.echo ?? 'pong',
     subject: ctx.principal?.subject ?? null,
     requestId: ctx.requestId,
+  }),
+}
+
+const calculatorTool: ToolCapability<typeof calculatorInput> = {
+  name: 'example_calculator',
+  title: 'Example Calculator',
+  description: 'Performs add, subtract, multiply, or divide on two numbers.',
+  requiredScopes: { allOf: ['example:read'] },
+  inputSchema: calculatorInput,
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  handler: ({ op, left, right }) => {
+    if (op === 'div' && right === 0) {
+      throw new Error('division_by_zero')
+    }
+
+    const result =
+      op === 'add'
+        ? left + right
+        : op === 'sub'
+          ? left - right
+          : op === 'mul'
+            ? left * right
+            : left / right
+
+    return { op, left, right, result }
+  },
+}
+
+const calculatorPrompt: AnyPromptCapability = {
+  name: 'example_calculator_prompt',
+  title: 'Example Calculator Prompt',
+  description: 'Shows how to call the example_calculator tool.',
+  requiredScopes: { allOf: ['example:admin'] },
+  get: () => ({
+    description: 'Example calculator usage prompt.',
+    messages: [
+      {
+        role: 'user',
+        content: {
+          type: 'text',
+          text: 'Use the example_calculator tool to multiply 6 by 7 (op="mul", left=6, right=7), then explain what the result means.',
+        },
+      },
+    ],
   }),
 }
 
@@ -76,7 +130,7 @@ export function createExampleAdapter(store: ExampleStore = createExampleStore())
     declaredScopes,
     instructions: 'Example governed adapter used to verify shell seams.',
     ready: () => store.ready(),
-    tools: [pingTool],
+    tools: [pingTool, calculatorTool],
     resources: [
       {
         name: 'example_status',
@@ -95,6 +149,23 @@ export function createExampleAdapter(store: ExampleStore = createExampleStore())
                 subject: ctx.principal?.subject ?? null,
                 requestId: ctx.requestId,
               }),
+            },
+          ],
+        }),
+      },
+      {
+        name: 'example_universe',
+        title: 'The Meaning of the Universe',
+        uri: 'example://universe',
+        description: 'The answer to life, the universe, and everything.',
+        mimeType: 'text/plain',
+        requiredScopes: { allOf: ['example:read'] },
+        read: (uri) => ({
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'text/plain',
+              text: 'the meaning of the universe = 42',
             },
           ],
         }),
@@ -133,7 +204,7 @@ export function createExampleAdapter(store: ExampleStore = createExampleStore())
         }),
       },
     ],
-    prompts: [summaryPrompt],
+    prompts: [summaryPrompt, calculatorPrompt],
   }
 }
 

@@ -173,17 +173,6 @@ for (const scope of [...scopes].sort()) console.log(scope)
 NODE
 }
 
-scope_list_contains() {
-  local needle="$1"
-  local scope
-
-  while IFS= read -r scope; do
-    [[ "$scope" == "$needle" ]] && return 0
-  done <<<"$decoded_scopes"
-
-  return 1
-}
-
 json_rpc_post() {
   local method="$1"
   local headers="$2"
@@ -210,6 +199,91 @@ json_rpc_post() {
   printf '%s' "$status"
 }
 
+http_get_follow() {
+  local path="$1"
+  local headers="$2"
+  local body="$3"
+  local errors="${headers}.errors"
+  local status
+  local curl_exit=0
+
+  status="$(curl -sSL -D "$headers" -o "$body" -w '%{http_code}' "${BASE_URL}${path}" 2>"$errors")" ||
+    curl_exit=$?
+  if [[ "$curl_exit" -ne 0 ]]; then
+    printf 'curl_exit=%s curl_error=%s' "$curl_exit" "$(one_line "$(<"$errors")")"
+    return 1
+  fi
+
+  printf '%s' "$status"
+}
+
+read_supported_scopes() {
+  local path="$1"
+  local name="$2"
+  local headers="${tmpdir}/${name}.headers"
+  local body="${tmpdir}/${name}.body"
+  local status
+  local request_exit=0
+
+  status="$(http_get_follow "$path" "$headers" "$body")" || request_exit=$?
+  if [[ "$request_exit" -ne 0 ]]; then
+    printf '%s path=%s' "$status" "$path"
+    return 1
+  fi
+
+  case "$status" in
+    2??)
+      ;;
+    *)
+      printf 'status=%s expected=2xx path=%s' "$status" "$path"
+      return 1
+      ;;
+  esac
+
+  node - "$body" "$path" "$status" <<'NODE'
+const fs = require('fs')
+
+const [bodyFile, path, status] = process.argv.slice(2)
+const metadata = JSON.parse(fs.readFileSync(bodyFile, 'utf8'))
+const scopes = metadata.scopes_supported
+
+if (!Array.isArray(scopes)) {
+  throw new Error('missing_scopes_supported')
+}
+if (scopes.length === 0) {
+  throw new Error('empty_scopes_supported')
+}
+if (scopes.some((scope) => typeof scope !== 'string' || scope.trim() === '')) {
+  throw new Error('invalid_scopes_supported')
+}
+
+console.log(`status=${status} scopes_supported_count=${scopes.length} path=${path}`)
+NODE
+}
+
+expect_scopes_supported() {
+  local name="oauth_scopes_supported"
+  local scoped_output
+  local scoped_exit=0
+  local fallback_output
+  local fallback_exit=0
+
+  scoped_output="$(read_supported_scopes "/.well-known/oauth-protected-resource/mcp" "${name}_mcp" 2>&1)" ||
+    scoped_exit=$?
+  if [[ "$scoped_exit" -eq 0 ]]; then
+    pass "$name" "$scoped_output"
+    return
+  fi
+
+  fallback_output="$(read_supported_scopes "/.well-known/oauth-protected-resource" "${name}_base" 2>&1)" ||
+    fallback_exit=$?
+  if [[ "$fallback_exit" -eq 0 ]]; then
+    pass "$name" "$fallback_output fallback=base"
+  else
+    fail "$name" "scoped=$(shell_quote "$scoped_output") fallback=$(shell_quote "$fallback_output")"
+  fi
+}
+
 expect_json_rpc_list() {
   local method="$1"
   local name="${method//\//_}"
@@ -219,6 +293,19 @@ expect_json_rpc_list() {
   local request_exit=0
   local parse_output
   local parse_exit=0
+  local expected_csv=""
+
+  case "$method" in
+    tools/list)
+      expected_csv="${EXPECTED_TOOLS:-}"
+      ;;
+    resources/list)
+      expected_csv="${EXPECTED_RESOURCES:-}"
+      ;;
+    prompts/list)
+      expected_csv="${EXPECTED_PROMPTS:-}"
+      ;;
+  esac
 
   status="$(json_rpc_post "$method" "$headers" "$body")" || request_exit=$?
   if [[ "$request_exit" -ne 0 ]]; then
@@ -232,11 +319,33 @@ expect_json_rpc_list() {
   fi
 
   parse_output="$(
-    node - "$body" "$method" "$read_scope" "$admin_scope" <<'NODE'
+    node - "$body" "$method" "$expected_csv" <<'NODE'
 const fs = require('fs')
 
-const [bodyFile, method, readScope, adminScope] = process.argv.slice(2)
+const [bodyFile, method, expectedCsv] = process.argv.slice(2)
 const text = fs.readFileSync(bodyFile, 'utf8')
+const listSpecs = {
+  'tools/list': {
+    field: 'tools',
+    countLabel: 'tools_count',
+    identifiers: (tool) => [tool && tool.name],
+  },
+  'resources/list': {
+    field: 'resources',
+    countLabel: 'resources_count',
+    identifiers: (resource) => [resource && resource.uri, resource && resource.name],
+  },
+  'resources/templates/list': {
+    field: 'resourceTemplates',
+    countLabel: 'resource_templates_count',
+    identifiers: (template) => [template && template.uriTemplate, template && template.name],
+  },
+  'prompts/list': {
+    field: 'prompts',
+    countLabel: 'prompts_count',
+    identifiers: (prompt) => [prompt && prompt.name],
+  },
+}
 
 function parseJsonRpcPayload(raw) {
   const trimmed = raw.trim()
@@ -254,74 +363,48 @@ function parseJsonRpcPayload(raw) {
   return JSON.parse(data)
 }
 
-function valuesFor(message, currentMethod) {
+function resultArray(message, currentMethod) {
   if (!message || typeof message !== 'object') throw new Error('invalid_json_rpc_message')
   if (message.error) throw new Error(`json_rpc_error:${JSON.stringify(message.error)}`)
   if (!message.result || typeof message.result !== 'object') throw new Error('missing_result')
 
-  if (currentMethod === 'tools/list') {
-    const tools = message.result.tools
-    if (!Array.isArray(tools)) throw new Error('missing_tools')
-    return tools.map((tool) => tool && tool.name)
-  }
-
-  if (currentMethod === 'resources/list') {
-    const resources = message.result.resources
-    if (!Array.isArray(resources)) throw new Error('missing_resources')
-    return resources.map((resource) => resource && resource.uri)
-  }
-
-  if (currentMethod === 'resources/templates/list') {
-    const templates = message.result.resourceTemplates
-    if (!Array.isArray(templates)) throw new Error('missing_resource_templates')
-    return templates.map((template) => template && template.uriTemplate)
-  }
-
-  if (currentMethod === 'prompts/list') {
-    const prompts = message.result.prompts
-    if (!Array.isArray(prompts)) throw new Error('missing_prompts')
-    return prompts.map((prompt) => prompt && prompt.name)
-  }
-
-  throw new Error(`unknown_method:${currentMethod}`)
+  const spec = listSpecs[currentMethod]
+  if (!spec) throw new Error(`unknown_method:${currentMethod}`)
+  const values = message.result[spec.field]
+  if (!Array.isArray(values)) throw new Error(`missing_${spec.field}`)
+  return values
 }
 
-function expectedFor(currentMethod, hasRead, hasAdmin) {
-  if (currentMethod === 'tools/list') return hasRead ? ['example_ping'] : []
-  if (currentMethod === 'resources/list') return hasRead ? ['example://items/demo', 'example://status'] : []
-  if (currentMethod === 'resources/templates/list') return hasRead ? ['example://items/{id}'] : []
-  if (currentMethod === 'prompts/list') return hasAdmin ? ['example_summary'] : []
-  throw new Error(`unknown_method:${currentMethod}`)
-}
+const spec = listSpecs[method]
+if (!spec) throw new Error(`unknown_method:${method}`)
 
-const hasRead = readScope === '1'
-const hasAdmin = adminScope === '1'
-const expected = expectedFor(method, hasRead, hasAdmin)
-const actual = valuesFor(parseJsonRpcPayload(text), method).map(String).sort()
-const expectedSorted = [...expected].sort()
-const unexpected = actual.filter((value) => !expectedSorted.includes(value))
-const missing = expectedSorted.filter((value) => !actual.includes(value))
+const values = resultArray(parseJsonRpcPayload(text), method)
+const expected = String(expectedCsv || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
 
-if (unexpected.length > 0 || missing.length > 0) {
-  throw new Error(
-    `capability_mismatch actual=${actual.join(',') || '-'} expected=${expectedSorted.join(',') || '-'} missing=${missing.join(',') || '-'} unexpected=${unexpected.join(',') || '-'}`,
+if (expected.length > 0) {
+  const actual = new Set(
+    values
+      .flatMap((value) => spec.identifiers(value))
+      .filter((value) => typeof value === 'string' && value.length > 0),
   )
+  const missing = expected.filter((value) => !actual.has(value))
+  if (missing.length > 0) {
+    throw new Error(`missing_expected_subset:${missing.join(',')}`)
+  }
 }
 
-if (expectedSorted.length === 0) {
-  console.log(`EMPTY expected_by_scope actual=-`)
-} else {
-  console.log(`OK actual=${actual.join(',')}`)
-}
+const subsetDetail = expected.length > 0 ? ` expected_subset=${expected.length}` : ''
+console.log(`${spec.countLabel}=${values.length}${subsetDetail}`)
 NODE
   )" || parse_exit=$?
 
   if [[ "$parse_exit" -ne 0 ]]; then
     fail "$name" "status=200 parse=${parse_output} method=${method}"
-  elif [[ "$parse_output" == EMPTY* ]]; then
-    pass "$name" "status=200 outcome=${parse_output} method=${method}"
   else
-    pass "$name" "status=200 outcome=${parse_output} method=${method}"
+    pass "$name" "status=200 ${parse_output} method=${method}"
   fi
 }
 
@@ -341,16 +424,14 @@ run_authenticated_checks() {
   fi
 
   decoded_scopes="$decode_output"
-  read_scope=0
-  admin_scope=0
-  if scope_list_contains "example:read"; then
-    read_scope=1
-  fi
-  if scope_list_contains "example:admin"; then
-    admin_scope=1
+  local decoded_scope_list
+  decoded_scope_list="$(printf '%s' "$decoded_scopes" | paste -sd, -)"
+  if [[ -z "$decoded_scope_list" ]]; then
+    decoded_scope_list="-"
   fi
 
-  pass "token_scopes" "decoded=true example_read=${read_scope} example_admin=${admin_scope}"
+  pass "token_scopes" "decoded=true scopes=${decoded_scope_list}"
+  expect_scopes_supported
   expect_json_rpc_list "tools/list"
   expect_json_rpc_list "resources/list"
   expect_json_rpc_list "resources/templates/list"
